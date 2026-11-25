@@ -45,6 +45,8 @@ G. Delhommeau, A. Babarit, J. Singh, P. Guével, J.C. Daubisse, R. Kurnia.
 
 请自行编译。GPLv3 允许分发二进制，但分发时必须同时提供 Corresponding Source；本仓库只托管源码，因此不涉及该义务。
 
+本仓库的 `.gitignore` 排除 `*.exe` 与 `*.dll`，二进制不进版本历史。Windows 预编译包以 zip 形式挂在 **Releases** 页：两个 exe、六个 DLL（MinGW-w64 运行库 + OpenBLAS）与一份 `nemoh.conf`，解压即可运行，无需 Fortran 工具链。
+
 Windows 注意：默认构建链为 MinGW-w64 + gfortran，产物依赖 `libgomp-1.dll` 等运行库。把 `exe` 单独拷到其他机器会因缺库而无法启动，需一并复制运行库，或自行加 `-static` 链接。
 
 ## Compilation

@@ -950,3 +950,28 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 也不再解释它的用途）。`Mesh/` 目录名保留——`hydrostatic_cal.f90` 等仍按
 `${PROJECT_SOURCE_DIR}/Mesh/...` 被引用，改路径会波及两个 `CMakeLists.txt`
 且无收益。
+
+### 9.8 二进制不进仓库，改由 Release 附件分发
+
+`.gitignore` 一直排除 `*.exe` / `*.dll`，这次明确写进 README 并固定下来，理由三条：
+
+| 理由 | 说明 |
+|---|---|
+| 二进制不是源码 | MinGW-w64 的运行库换到 MSVC / ifort / Linux 上毫无用处，能做别的事的人本来就要自己编译；仓库的核心价值是可读、可改、可重编的 Fortran 源码 |
+| git 不可撤销 | 51 MB 的 DLL 进历史后每次重编再叠一份，克隆成本永久上涨；打进 zip 挂在 Release 上则零成本 |
+| GPLv3 §6 更干净 | 只发源码天然不触发「交付二进制须附 Corresponding Source」；发二进制时才需要遵守，此时源码就在同一仓库，指向一个 URL 即可满足 |
+
+**Release 附件**（Windows x86-64，`Nemoh_OMP_core1.01.1_win64.zip`，14.3 MB / 解压 51 MB，zip 本身 md5 `944a40e0`）：
+
+| 内容 | 说明 |
+|---|---|
+| `NemohAll.exe`（2 877 716 B）、`QTFall.exe`（2 854 195 B） | 与本版源码同源构建，md5 `2e15d995` / `804fa6fc` |
+| `libgcc_s_seh-1` `libgfortran-5` `libgomp-1` `libquadmath-0` `libwinpthread-1` `openblas` | 六个 DLL 即全部直接与间接依赖，`objdump -p` 已核对；缺一个都起不来 |
+| `nemoh.conf` | 发布版把 `threads` 设为 `0`（跟随 `OMP_NUM_THREADS`，否则用满所有核）：仓库里那份钉 `16` 是开发机配置，装到 4 核机器上会超订 |
+| `THIRD_PARTY_NOTICES.txt` | 第三方许可 |
+| `RELEASE_NOTES.txt` | 内容清单、运行方法、md5、GPLv3 §6 的源码指向（中英双版） |
+| `example/testMPV/` | 完整算例（`MPV.dat` + `Nemoh.cal`，128 KB）：只下 zip 的人也能立刻跑通，不必先去翻仓库 |
+
+**冒烟验证**：把 zip 解压到空目录，按 `RELEASE_NOTES.txt` 的步骤把 exe / dll / `nemoh.conf` 拷进 `example/testMPV/`，`NemohAll.exe --upto=pre` rc=0，`mesh/` 与 `results/Summary.dat` 等产物齐备——证明运行库齐全、不依赖开发机环境，且文档给的步骤照抄可行。
+
+**发布前必须替换**：`RELEASE_NOTES.txt` 顶部与其中的 `<your-account>` 占位符要换成实际仓库地址；若打 tag，tag 名与 zip 里的版本串 `Nemoh_OMP_core1.01.1` 保持一致。
