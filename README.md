@@ -65,6 +65,10 @@ The main targets are:
 
 The stand-alone stage executables (`mesh`, `preProc`, `solver`, `postProc`, `QTFpreProc`,
 `QTFsolver`, `QTFpostProc`) are only built when `-DNEMOH_STAGE_EXES=ON` is given.
+`preProc` / `solver` / `postProc` and the three QTF stages are just the two chains split
+into their stages. `mesh` is different: it is the NEMOH v1.0 mesh generator, and it is
+the only program left in the repository that reads a `Mesh.cal` — the main chain no
+longer does. Use it if you still have geometry described in that old format.
 
 Relevant CMake options:
 
