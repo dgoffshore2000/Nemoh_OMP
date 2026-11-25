@@ -1,0 +1,23 @@
+# Build artefacts
+*.mod
+*.o
+*.exe
+*.dll
+build*/
+bin*/
+
+# Run outputs: NemohAll writes these beside Nemoh.cal
+TestCases/**/logfile.txt
+TestCases/**/logfileQTF.txt
+TestCases/**/Normalvelocities.dat
+TestCases/**/fort.40
+TestCases/**/results/
+TestCases/**/mesh/
+TestCases/**/Motion/
+TestCases/**/Mechanics/
+TestCases/**/QTFPreprocOut/
+
+# Editor / tool noise
+*.swp
+*.asv
+REPORT_*.html

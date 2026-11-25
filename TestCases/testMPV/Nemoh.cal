@@ -1,0 +1,91 @@
+--- Environment----
+1025.0              ! Fluid density kg/m**3 
+9.81                ! Gravity       m/s**2 
+1000.0              ! Water depth   m     
+0  0                ! XEFF YEFF, Wave measurement point m
+--- Description of floating bodies ------
+1                   ! Number of bodies
+--- Body 1 ---------------
+MPV.dat             ! Name of mesh file
+1201 1132           ! Number of points and number of panels
+0.000 0.000 2.000   ! COG, X, Y, Z
+1 1 1 1 1 1         ! Motion DOF, 0,1=[ no calculation, calculated ]
+1 1 1 1 1 1         ! Force DOF, 0,1=[ no calculation, calculated ]
+0                   ! Number of lines of additional information
+--- Hydrostatic ---------
+1                   ! Hydrostatic, 0,1=[ no calculation, calculated ]
+--- Load cases to be solved ---------
+3 43 ! Freq type 1,2,3=[rad/s,Hz,s], Number of wave frequencies/periods, Min, and Max 也可以按行输入
+30.
+29.
+28.
+27.
+26.
+25.
+24.
+23.
+22.
+21.
+20.
+19.
+18.5
+18.
+17.5
+17.
+16.5
+16.
+15.5
+15.
+14.5
+14.
+13.5
+13.
+12.5
+12.
+11.5
+11.
+10.5
+10.
+9.5
+9.
+8.5
+8.
+7.5
+7.
+6.5
+6.
+5.5
+5.
+4.5
+4.
+3.5
+9 ! Number of wave directions, Min and Max (degrees) 也可以按行输入
+-180.
+-135.
+-90.
+-45.
+0.
+45.
+90.
+135.
+180.
+--- Post processing -------
+0  0   0            ! IRF calculation (0 for no calculation), time step and duration
+0                   ! Show pressure
+1                   ! Far-field (Kochin spectra), 0 no calculation, 1 calculated
+2                   ! Near-field (pressure integration), 0 no calculation, 1 calculated, 2 combine far and near result
+0 0 0 0             ! Free surface elevation! Number of points in x direction (0 for no calcutions)and y direction and dimensions of domain in x and y direction
+1                   ! Response Amplitude Operator (RAO), 0 no calculation, 1 calculated
+1                   ! output freq type, 1,2,3=[rad/s,Hz,s]
+1                   ! 0,phase refer to origin; 1,phase refer cog
+----- QTF--------------------
+1                   ! QTF flag, 1 is calculated
+0                   ! 0 Unidirection, Bidirection 1 
+2                   ! Contrib, 1 DUOK, 2 DUOK+Pinkster, 3 DUOK+HASBO, 4 Full QTF (DUOK+HASBO+HASFS+ASYMP)
+NA                  ! Name of free surface meshfile (Only for Contrib 4), type 'NA' if not applicable
+0 0 0               ! Free surface QTF parameters: Re Nre NBessel (for Contrib 4)
+1                   ! 1 Includes Hydrostatic terms of the quadratic first order motion, -[K]xi2_tilde
+1                   ! For QTFposProc, output freq type, 1,2,3=[rad/s,Hz,s]
+1                   ! For QTFposProc, 1 includes DUOK in total QTFs, 0 otherwise
+0                   ! For QTFposProc, 1 includes HASBO in total QTFs, 0 otherwise
+0                   ! For QTFposProc, 1 includes HASFS+ASYMP in total QTFs, 0 otherwise
