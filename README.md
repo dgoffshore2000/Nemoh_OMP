@@ -2,6 +2,8 @@
 
 **语言 / Language:** [中文](#chinese) · [English](#english)
 
+**仓库 / Repository:** <https://github.com/dgoffshore2000/Nemoh_OMP>
+
 <a name="chinese"></a>
 
 ---
@@ -60,7 +62,7 @@ G. Delhommeau, A. Babarit, J. Singh, P. Guével, J.C. Daubisse, R. Kurnia.
 
 源码仓库里没有 exe / dll，请自行编译；GPLv3 允许分发二进制，但分发时必须同时提供 Corresponding Source，本仓库只托管源码，因此天然满足。
 
-本仓库的 `.gitignore` 排除 `*.exe` 与 `*.dll`，二进制不进版本历史。Windows 预编译包以 zip 形式挂在 **Releases** 页：两个 exe、六个 DLL（MinGW-w64 运行库 + OpenBLAS）与一份 `nemoh.conf`，解压即可运行，无需 Fortran 工具链。
+本仓库的 `.gitignore` 排除 `*.exe` 与 `*.dll`，二进制不进版本历史。Windows 预编译包以 zip 形式挂在 [**Releases**](https://github.com/dgoffshore2000/Nemoh_OMP/releases) 页：两个 exe、六个 DLL（MinGW-w64 运行库 + OpenBLAS）与一份 `nemoh.conf`，解压即可运行，无需 Fortran 工具链。
 
 Windows 注意：默认构建链为 MinGW-w64 + gfortran，产物依赖 `libgomp-1.dll` 等运行库。把 `exe` 单独拷到其他机器会因缺库而无法启动，需一并复制运行库，或自行加 `-static` 链接。
 
@@ -299,7 +301,7 @@ cd TestCases/testMPV
 
 ### 问题反馈与贡献
 
-请在本仓库的 issue 区报告问题、提出对代码或文档的改进建议，以及提问。
+请在本仓库的 [issue 区](https://github.com/dgoffshore2000/Nemoh_OMP/issues) 报告问题、提出对代码或文档的改进建议，以及提问。
 
 欢迎外部贡献。改动涉及数值内核的，请先开 issue 讨论——求解器与 QTF 链的验收标准是与上一版逐字节一致的回归，这一点事先谈清楚比较容易。
 
@@ -361,7 +363,7 @@ The table below is the itemised list of changes, with the evidence for each. **E
 
 There are no exe / dll files in the source repository; please build them yourself. GPLv3 permits distributing binaries, but requires the Corresponding Source to be offered at the same time — this repository hosts the source, so that obligation is met by construction.
 
-The repository's `.gitignore` excludes `*.exe` and `*.dll`; binaries never enter the version history. A pre-built Windows package is attached as a zip on the **Releases** page: the two exe files, six DLLs (MinGW-w64 runtime plus OpenBLAS) and a `nemoh.conf`, ready to run with no Fortran toolchain.
+The repository's `.gitignore` excludes `*.exe` and `*.dll`; binaries never enter the version history. A pre-built Windows package is attached as a zip on the [**Releases**](https://github.com/dgoffshore2000/Nemoh_OMP/releases) page: the two exe files, six DLLs (MinGW-w64 runtime plus OpenBLAS) and a `nemoh.conf`, ready to run with no Fortran toolchain.
 
 Windows note: the default build chain is MinGW-w64 + gfortran, and the executables depend on runtime DLLs such as `libgomp-1.dll`. Copying an `exe` alone to another machine will fail to start; copy the runtime libraries with it, or link with `-static` yourself.
 
@@ -676,8 +678,9 @@ When redistributing binaries, GPLv3 section 6 requires the Corresponding Source 
 
 ### Bugs, improvements and questions
 
-Please use the issue tracker of this repository to report bugs, suggest improvements to the
-code or documentation, and ask questions.
+Please use the [issue tracker](https://github.com/dgoffshore2000/Nemoh_OMP/issues) of this
+repository to report bugs, suggest improvements to the code or documentation, and ask
+questions.
 
 External contributions are welcome. For changes that touch the numerical core, please open an
 issue first — the acceptance criterion for the solver and the QTF chain is a byte-identical

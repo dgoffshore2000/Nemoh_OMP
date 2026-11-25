@@ -980,7 +980,7 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 
 **冒烟验证**：把 zip 解压到空目录，按 `RELEASE_NOTES.txt` 的步骤把 exe / dll / `nemoh.conf` 拷进 `example/testMPV/`，`NemohAll.exe --upto=pre` rc=0，`mesh/` 与 `results/Summary.dat` 等产物齐备——证明运行库齐全、不依赖开发机环境，且文档给的步骤照抄可行。
 
-**发布前必须替换**：`RELEASE_NOTES.txt` 顶部与其中的 `<your-account>` 占位符要换成实际仓库地址；若打 tag，tag 名与 zip 里的版本串 `Nemoh_OMP_core1.01.1` 保持一致。
+**仓库地址**：`https://github.com/dgoffshore2000/Nemoh_OMP`（§9.12 已落定，`RELEASE_NOTES.txt` 与 README 里的占位符都已换成它）；若打 tag，tag 名与 zip 里的版本串 `Nemoh_OMP_core1.01.1` 保持一致。
 
 ### 9.9 声明审计：逐文件核对版权/许可头，补齐缺口
 
@@ -1139,3 +1139,20 @@ QTF 虚部符号约定、`nemoh.conf` 查找顺序与示例、`Nemoh.cal` 两种
 表述。
 
 本次只改文档，源码未动，两个可执行文件与数值结果不受影响。
+
+### 9.12 仓库地址落定
+
+源码仓库托管在 `https://github.com/dgoffshore2000/Nemoh_OMP`（账号 `dgoffshore2000`，
+同账号下另有本程序配套的前处理工具 `WARP`）。
+
+**改动**：
+
+- `README.md` 顶部加 `**仓库 / Repository:**` 一行，中英两半共用。
+- README 里原本只说「Releases 页」「本仓库 issue 区」的地方改成可点的链接：
+  `<…/releases>` 与 `<…/issues>`（中英各一处）。
+- `RELEASE_NOTES.txt` 顶部的 `<your-account>` 占位符换成实际地址，并删去
+  "replace before release" 的提示。
+- 本文件 §9.8 末尾原写「发布前必须替换 `<your-account>`」，改为记录已落定的地址。
+
+仓库名用 `Nemoh_OMP`，与程序名、构建产物的可执行文件名一致，也与 zip 内的版本串
+`Nemoh_OMP_core1.01.1` 同族。
