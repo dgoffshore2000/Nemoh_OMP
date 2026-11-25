@@ -32,7 +32,6 @@ set(QTFALL_SRC
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Green_Rankine.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Delhommeau_integrals.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Green_wave.f90
-    ${EXTERNAL_SRC_DIR}/libDelhommeau/src/matrices.f90
     ${CORE_SRC_DIR}/GREEN_1.f90
     ${CORE_SRC_DIR}/M_GREEN_LIB.f90
     ${CORE_SRC_DIR}/INITIALIZE_GREEN.f90

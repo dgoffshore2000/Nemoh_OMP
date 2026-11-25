@@ -18,13 +18,17 @@
   许可证副本  external\libDelhommeau\LICENSE
 
   在本程序中的使用范围
-    · external/libDelhommeau/src/*.f90    6 个源文件，共 1 032 行，未作修改：
+    · external/libDelhommeau/src/*.f90    5 个源文件，共 783 行，未作修改：
                                           Delhommeau_integrals / Green_Rankine /
-                                          Green_wave / constants / float64 /
-                                          matrices
+                                          Green_wave / constants / float64
     · Solver/Core/M_GREEN_LIB.f90         本项目新增的适配层，不属 lib 代码
     · 调用点                              Solver/Core/GREEN_1.f90、
                                           GREEN_2.f90、INITIALIZE_GREEN.f90
+
+  未收录的 lib 文件
+    上游 libDelhommeau 另有一个 matrices.f90（MODULE MATRICES，249 行），提供
+    一次装配整套影响矩阵的 BUILD_MATRICES。本程序的影响矩阵是逐频率、分块装配
+    并跨线程复用的，用不上这种一次性全矩阵接口，故未收录。
 
   许可义务
     Apache-2.0 第 4(a) 条要求：分发本程序的目标代码时，须向接收方提供本许可证
@@ -71,6 +75,13 @@
       MinGW-w64 / GNU Fortran 运行时   libgfortran、libgomp、libstdc++ 等，
                                       按 GCC Runtime Library Exception 分发
       OpenBLAS                         BSD-3-Clause
+
+  未收录的第三方代码
+    上游 NEMOH 另带一套 CERFACS GMRES 求解器驱动（external/GMRES_CERFACS/，
+    cPackgmres.f / zPackgmres.f / blas_rot.f，共 3 626 行）。本程序的 GMRES
+    分支已停用（求解阶段直接报错退出），这三个文件从不执行，故未收录。
+    该代码的原许可限定个人与非商业用途，与 GPLv3 公开分发不兼容；不收录也避免
+    了本目录出现许可冲突。
 
 ================================================================================
  本文件是对许可证文本的事实性说明，不构成法律意见。

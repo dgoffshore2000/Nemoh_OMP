@@ -8,7 +8,6 @@ set(PREPROC_SRC
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Green_Rankine.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Delhommeau_integrals.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Green_wave.f90
-    ${EXTERNAL_SRC_DIR}/libDelhommeau/src/matrices.f90
     ${COMMON_SRC_DIR}/Identification.f90
     ${COMMON_SRC_DIR}/Logfile.f90
     ${COMMON_SRC_DIR}/Constants.f90

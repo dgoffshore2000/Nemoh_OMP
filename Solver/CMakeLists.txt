@@ -9,16 +9,12 @@ if("${LAPACK_LIBRARIES}" MATCHES "[Oo]pen[Bb][Ll][Aa][Ss]")
 endif()
 
 set(SOLVER_SRC
-    ${EXTERNAL_SRC_DIR}/GMRES_CERFACS/cPackgmres.f
-    ${EXTERNAL_SRC_DIR}/GMRES_CERFACS/zPackgmres.f
-    ${EXTERNAL_SRC_DIR}/GMRES_CERFACS/blas_rot.f
     # core1.01: libDelhommeau (Apache-2.0), optional Green-function kernels.
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/float64.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/constants.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Green_Rankine.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Delhommeau_integrals.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Green_wave.f90
-    ${EXTERNAL_SRC_DIR}/libDelhommeau/src/matrices.f90
     ${CORE_SRC_DIR}/OUTPUT.f90
     ${CORE_SRC_DIR}/M_SOLVER.f90
     ${CORE_SRC_DIR}/GREEN_1.f90

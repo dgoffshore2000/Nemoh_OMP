@@ -21,11 +21,6 @@ if("${LAPACK_LIBRARIES}" MATCHES "[Oo]pen[Bb][Ll][Aa][Ss]")
 endif()
 
 set(NEMOHALL_SRC
-    # --- fixed-form externals (GMRes), shared by the solver and the post-processor
-    ${EXTERNAL_SRC_DIR}/GMRES_CERFACS/cPackgmres.f
-    ${EXTERNAL_SRC_DIR}/GMRES_CERFACS/zPackgmres.f
-    ${EXTERNAL_SRC_DIR}/GMRES_CERFACS/blas_rot.f
-
     # --- core1.01: libDelhommeau (Apache-2.0), optional Green-function kernels.
     #     Inert unless NEMOH_GREEN_LIB requests them at run time; always linked.
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/float64.f90
@@ -33,7 +28,6 @@ set(NEMOHALL_SRC
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Green_Rankine.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Delhommeau_integrals.f90
     ${EXTERNAL_SRC_DIR}/libDelhommeau/src/Green_wave.f90
-    ${EXTERNAL_SRC_DIR}/libDelhommeau/src/matrices.f90
 
     # --- common modules
     ${COMMON_SRC_DIR}/Constants.f90

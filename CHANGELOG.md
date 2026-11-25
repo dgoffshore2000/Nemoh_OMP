@@ -149,7 +149,7 @@ Rankine 部分、APD 表、渐近支这三处换成 lib。所以这一版的风�
 | `external/libDelhommeau/src/Green_Rankine.f90` | 146 | 对应 `COMPUTE_S0` |
 | `external/libDelhommeau/src/Delhommeau_integrals.f90` | 311 | 对应 APD1X..APD2Z 的四重积分 + 渐近式 |
 | `external/libDelhommeau/src/Green_wave.f90` | 304 | 对应 `COMPUTE_S2` / `VNSFD` 的波部（只有 route B 用） |
-| `external/libDelhommeau/src/matrices.f90` | 249 | 对应影响矩阵装配（本树不调用，随源码一起编译） |
+| `external/libDelhommeau/src/matrices.f90` | 249 | 对应影响矩阵装配；本树无任何 `USE`，已于 §9.5 移出仓库 |
 | `external/libDelhommeau/LICENSE` | — | Apache-2.0 原文 |
 
 另带 `tools/qtf_table_probe/`、`tools/apd_table_probe/` 两个探针目录和四份 `LIBDELHOMMEAU_*.md`
@@ -843,3 +843,39 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 数值验收沿用 core1.01.1 的结论：既有输入下 689 个结果文件与 1.75 定版逐字节一致；
 可选的 A 路线最大相对偏差 2.05E-05，0 个 NaN。
 本仓库不分发预编译二进制；如需二进制，请从源码构建，并按 GPLv3 §6 随附对应源码。
+
+### 9.5 `external/` 清理：删掉 4 个从未执行的源文件
+
+| 文件 | 行数 | 判定依据 |
+|---|---|---|
+| `external/GMRES_CERFACS/cPackgmres.f` | 1 623 | `GMRES_SOLVER` 一进入就打印错误并 `STOP`，所有 `drive_zgmres` / `drive_cgmres` 调用在 `Solver/Core/M_SOLVER.f90` 中是注释状态 |
+| `external/GMRES_CERFACS/zPackgmres.f` | 1 623 | 同上 |
+| `external/GMRES_CERFACS/blas_rot.f` | 380 | 其 `zrot` / `zrotg` 只被 `zPackgmres.f` 调用，别处无引用 |
+| `external/libDelhommeau/src/matrices.f90` | 249 | `MODULE MATRICES` 全树无任何 `USE`；它提供的 `BUILD_MATRICES` 是一次性装配整套影响矩阵，而本程序按频率分块装配并跨线程复用，用不到该接口 |
+
+判据都是**符号级**的，不是"看起来没用"：`GMRES_SOLVER` 在 `M_SOLVER.f90` 里
+只有一句 `WRITE` + `STOP_FLUSHED()`，之后的 GMRES 主体全部注释；`solver = gmres`
+在本版是显式失败路径（见 `Solver/Core/SOLVE_BEM_DIRECT.f90` 的 NOTE 与
+`Common/MConfig.f90` 的 `0 = Gauss, 1 = LU, 2 = GMRES (disabled)`）。
+
+删掉还有一个许可上的好处：CERFACS 那三个文件的原许可限定"个人与非商业用途"，
+与以 GPLv3 公开分发并不兼容。它们既从未执行，移出后本仓库不再包含该许可的代码。
+
+**连带改动**：`SolverAll`、`Solver`、`postProcessor`、`QTF/All`、`QTF/PreProcessor`
+五个 `CMakeLists.txt` 去掉对应条目；`THIRD_PARTY_NOTICES.txt` 的 libDelhommeau
+条目由「6 个源文件／1 032 行」改为「5 个／783 行」，并说明 `matrices.f90` 未收录的原因。
+
+**验证**：重新配置后首次只发生链接、无重编译（源码未动）；随后 `--target clean`
+全量重编，1 分 07 秒、0 error，分阶段目标（`solver` / `postProc` / `QTFpreProc` 等）
+一并构建通过——5 个改过的 `CMakeLists.txt` 都被走到。产物
+`NemohAll.exe` 2 877 716 B（原 2 965 975 B，−86 KB）、`QTFall.exe` 2 854 195 B
+（原 2 876 780 B，−22 KB），减少量与被删目标代码规模一致。
+
+数值比对用 `TestCases/testMPV`（43 周期 × 9 浪向 + QTF），单线程（`threads = 1`），
+删除前的 `8478319d` 与删除后的 `e20e4935` 各跑一遍：`results/` 下
+**665 个文件逐字节全等**（含 5 张 4.4–5.9 MB 的 QTF 表），两个 exe 均 rc=0，
+结果中无 NaN。
+
+**副作用**：`solver = gmres` 这个选项仍保留在 `Common/MConfig.f90` 里（解析后
+在求解阶段报错退出）。若日后要重新验证并行下的 GMRES，需从 git 历史
+（本次提交之前）取回这三个 `.f` 文件并重新加入源清单。
