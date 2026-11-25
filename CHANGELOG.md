@@ -907,11 +907,11 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 - 新增 **Offline drift-force combination** 小节：`nemoh_drift_unify.py` 的口径
   （水平取远场 Kochin、垂向取近场 Pinkster、绕 COG）与全部选项。
 
-### 9.7 `Mesh/` 目录：3 个在默认编译链里，4 个属可选生成器
+### 9.7 `Mesh/` 目录只留编译链需要的 3 个文件
 
-`Mesh/` 名字容易让人以为整个目录只服务那个可选的 `mesh` 程序，实际不是。
+`Mesh/` 原有两个来源不同的东西，删的是与主链无关的那一半。
 
-**默认构建就在用的 3 个**（2 128 行）：
+**保留的 3 个**（2 128 行）——`preProc` 与 `NemohAll` 的源清单里都有它们，删了编不过：
 
 | 文件 | 角色 |
 |---|---|
@@ -919,14 +919,20 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 | `coque.f90`（192 行） | 被 `hydrostatic_cal.f90:382` 的 `CALL coque` 调用（湿表面与坐标变换） |
 | `hydre.f90`（648 行） | 被 `hydrostatic_cal.f90:350` 的 `CALL HYDRO` 调用（静水力、水线、`KH`） |
 
-这三个同时列在 `preProcessor/CMakeLists.txt` 与 `SolverAll/CMakeLists.txt` 的源清单里，
-删掉 `preProc` 与 `NemohAll` 立刻编不过。
+**删除的 4 个**（898 行）：`mesh.f90`（`PROGRAM Mesh`，305 行）、`Mailleur.f90`（313）、
+`ExMaillage.f90`（148）、`calCol.f90`（132），连同 `Mesh/CMakeLists.txt`。
+调用关系是封闭的：`MAILLAGE` / `ExMaillage` / `calCol` 三个子程序除 `mesh.f90`
+外全树无调用点，`plan` / `nprodvect` 在 `Mailleur.f90` 内部互调，`prodvect` 在
+`ExMaillage.f90` 内部——删掉 `mesh.f90` 后其余三个即成孤岛。
 
-**默认不编译的 4 个**（898 行）：`mesh.f90`（`PROGRAM Mesh`）、`Mailleur.f90`、
-`ExMaillage.f90`、`calCol.f90`。后三个只被 `mesh.f90` 调用，而 `mesh` 目标只在
-`-DNEMOH_STAGE_EXES=ON` 时构建。
+删它的理由：`mesh` 是 NEMOH v1.0 的网格生成器，输入是 `Mesh.cal`，而主链早已不读
+该格式（`Common/MNemohCal.f90:141`：「Mesh.cal is no longer needed」）。它只在
+`-DNEMOH_STAGE_EXES=ON` 时构建，本仓库的默认交付路径用不到；而它承担的
+「几何描述 → `.dat` 面板网格」转换，在上游已由 `preProc` 直接读 `.dat` 的方式取代。
+若确实需要老格式转换，可从本仓库 git 历史（本提交之前）取回这 5 个文件。
 
-**保留的理由**：`mesh` 是 NEMOH v1.0 的网格生成器，也是全仓库**唯一还认 `Mesh.cal`**
-的程序——主链已不读它（`Common/MNemohCal.f90:141`）。手上有老 `Mesh.cal` 算例的人，
-这是把几何描述转成 `.dat` 面板网格的唯一入口，转出来的网格 `preProc` 可以直接吃。
-代价是零：默认不构建，不进 `NemohAll` / `QTFall`，不增加二进制体积。
+**连带改动**：顶层 `CMakeLists.txt` 去掉 `add_subdirectory(Mesh)`，`NEMOH_STAGE_EXES`
+的选项说明与注释里删掉 `mesh`；`README.md` 的编译章节同步（不再列 `mesh` 目标，
+也不再解释它的用途）。`Mesh/` 目录名保留——`hydrostatic_cal.f90` 等仍按
+`${PROJECT_SOURCE_DIR}/Mesh/...` 被引用，改路径会波及两个 `CMakeLists.txt`
+且无收益。

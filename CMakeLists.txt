@@ -62,15 +62,14 @@ set(COMMON_SRC_DIR ${PROJECT_SOURCE_DIR}/Common)
 set(CORE_SRC_DIR ${PROJECT_SOURCE_DIR}/Solver/Core)
 set(EXTERNAL_SRC_DIR ${PROJECT_SOURCE_DIR}/external)
 
-# Stand-alone stage executables: mesh / preProc / solver / postProc and the
-# three QTF stage tools.  OFF by default since 1.75 -- the deliverable is exactly
+# Stand-alone stage executables: preProc / solver / postProc and the three QTF
+# stage tools.  OFF by default since 1.75 -- the deliverable is exactly
 # NemohAll.exe + QTFall.exe, and both of them compile their own source lists, so
 # nothing depends on these targets.  They are still available for stage-by-stage
 # regression work: configure with -DNEMOH_STAGE_EXES=ON.
-option(NEMOH_STAGE_EXES "Also build the stand-alone stage executables (mesh, preProc, solver, postProc, QTF stage tools)" OFF)
+option(NEMOH_STAGE_EXES "Also build the stand-alone stage executables (preProc, solver, postProc, QTF stage tools)" OFF)
 
 if(NEMOH_STAGE_EXES)
-    add_subdirectory(Mesh)
     add_subdirectory(preProcessor)
     add_subdirectory(postProcessor)
     add_subdirectory(Solver)
