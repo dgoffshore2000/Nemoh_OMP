@@ -39,7 +39,8 @@
 !       while the near field is ill conditioned in its three nearly cancelling
 !       terms (waterline I, |grad phi|^2 II, d.grad(phi) III); the vertical and
 !       roll/pitch components have no far-field counterpart and must stay near
-!       field.  tools/nemoh_drift_unify.py does the same combination offline.
+!       field.  The same combination can also be reproduced offline from the
+!       two .tec files if another convention is wanted.
 !     - Nearfield_Force.tec and Farfield_Force.tec are NEVER modified: the
 !       byte-exact regression baseline is untouched, the combination is an
 !       additional file.

@@ -325,33 +325,21 @@ format is the same static Nemoh format as the body mesh, but with a hard geometr
 contract: centred on the origin, outer boundary a circular arc of radius `Rext`, inner
 and outer rings closed, and no panel crossing the body waterline.
 
-`tools/gen_fs_mesh.py` builds one from the body mesh:
-
-```shell
-python tools/gen_fs_mesh.py TestCases/testMPV/MPV.dat -o fs.dat \
-       --rext 150 --wmin 0.2 --wmax 3.0
-```
-
-It reads the waterline loops off the body mesh, recovers the footprint of each column
-or hull on the free surface, and meshes "cross-shaped blocks inside a square, square to
-circular ring outside". `--rext` and the four `--h-*` cell sizes control resolution;
-`--wmin` / `--wmax` only drive a wavelength-resolution check, they do not change the
-mesh. Needs NumPy.
+This repository ships no generator for it — the program only reads such a mesh, and
+building one is left to the user. The format is the same static Nemoh format as the
+body mesh, so any mesher that satisfies the four geometric conditions and writes the
+`ISym / Npoints / Npanels / NbdyLines` header will be read; a structured grid in polar
+or block form is enough. An earlier revision of this branch carried a generator for
+the case at hand; it can be recovered from the version history if needed.
 
 ### Offline drift-force combination
 
-`tools/nemoh_drift_unify.py` reproduces, outside the solver, what `Near-field = 2`
-writes automatically: horizontal components (Fx, Fy, Mz) from
-`results/Farfield_Force.tec`, vertical ones (Fz, Mx, My) from
-`results/Nearfield_Force.tec`, moments referred to the COG. It is useful when you want
-another convention without re-running the solve:
-
-```shell
-python tools/nemoh_drift_unify.py TestCases/testMPV --horizontal near --moment-ref origin
-```
-
-Pure standard library, no dependency. Options are `--near`, `--far`, `--out`, `--csv`,
-`--detail`, `--dry-run`.
+With `Near-field = 2` the solver writes `results/Drift_Force_unified.tec` itself:
+horizontal components (Fx, Fy, Mz) taken from `results/Farfield_Force.tec`, vertical
+ones (Fz, Mx, My) from `results/Nearfield_Force.tec`, moments referred to the COG.
+Both sources are plain Tecplot tables with one block per heading, so a different
+convention—horizontal from the near field, moments about the origin—can be produced by
+recombining those columns afterwards, without re-running the solve.
 
 ## Running the example case
 

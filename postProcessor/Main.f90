@@ -273,8 +273,8 @@
         CALL REPORT_ITEM('an existing Drift_Force_unified.tec is kept unchanged')
       END IF
     ELSE
-      ! The case no longer asks for it: a file left by a previous run (or by
-      ! tools/nemoh_drift_unify.py) would no longer match the new outputs.
+      ! The case no longer asks for it: a file left by a previous run would no
+      ! longer match the new outputs.
       CALL DELETE_IF_EXISTS(TRIM(ID%ID)//'/results/Drift_Force_unified.tec')
     END IF
     IF (ALLOCATED(FARDRIFT))  DEALLOCATE(FARDRIFT)

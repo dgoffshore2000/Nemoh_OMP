@@ -880,32 +880,46 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 在求解阶段报错退出）。若日后要重新验证并行下的 GMRES，需从 git 历史
 （本次提交之前）取回这三个 `.f` 文件并重新加入源清单。
 
-### 9.6 `tools/` 两份脚本：都保留，并补上了入口文档
+### 9.6 `tools/` 两份脚本已删除
 
-判断依据是「有没有替代路径」，不是看体积。两份都留：
+`gen_fs_mesh.py`（600 行，依赖 NumPy）与 `nemoh_drift_unify.py`（757 行，纯标准库）
+都是开发期的辅助件，不在编译链上（`CMakeLists.txt`、`Makefile` 均未引用它们），
+删除后源码、二进制与计算结果零影响。发布包只留程序本体、构建脚本和测试算例。
 
-| 脚本 | 依赖 | 为什么不能删 |
-|---|---|---|
-| `gen_fs_mesh.py` | NumPy | `Contrib = 4`（Full QTF）**必须**有自由面网格，而源码里只有读取（`QTF/Common/MReadInputFiles.f90` 的 `READ_PREPARE_FREESURFACE_MESH`），没有生成器。本脚本是唯一的生成入口 |
-| `nemoh_drift_unify.py` | 纯标准库 | 与本程序的 `postProcessor/MPP_DriftCombine.f90` 是两份独立实现，互为交叉校验；且换口径（`--horizontal near`、`--moment-ref origin`）不必重跑求解器 |
+| 脚本 | 删除理由 |
+|---|---|
+| `gen_fs_mesh.py` | 自由面网格属用户侧前处理。几何契约（原点居中、外边界 `Rext` 圆弧、内外环闭合、无面元跨水线）已在 `README.md` 写明，格式与物体网格同为静态 Nemoh 格式，用户按契约自行生成即可；本仓库不承担网格生成工具链 |
+| `nemoh_drift_unify.py` | `Near-field = 2` 已在程序内写出 `results/Drift_Force_unified.tec`（`postProcessor/MPP_DriftCombine.f90`）；脚本只是「不重跑求解器就换口径」的便利件，属可选后处理 |
 
-`gen_fs_mesh.py` 实测（`TestCases/testMPV/MPV.dat`，`--rext 150`）：4797 节点 /
-4720 面板 / 160 边界段，输出首行 `0 4797 4720 160` 与
-`READ_PREPARE_FREESURFACE_MESH` 读的 `ISym / Npoints / Npanels / NbdyLines`
-逐项对应；自带几何自检 `area 70685.3 m2`（解析 70671.1，差 0.02 %）、外边界
-128 段（期望 128）、`[check] PASS`。对非轴对齐 footprint（MPV 是船体，不是立柱
-平台）会给出告警并把开孔退化为包围盒——行为是明示的，不是静默出错。
+`gen_fs_mesh.py` 删除前的实测（`TestCases/testMPV/MPV.dat`，`--rext 150`）：4797
+节点 / 4720 面板 / 160 边界段，输出首行 `0 4797 4720 160` 与
+`READ_PREPARE_FREESURFACE_MESH` 读的 `ISym / Npoints / Npanels / NbdyLines` 逐项
+对应；几何自检 `area 70685.3 m2`（解析 70671.1，差 0.02 %）、外边界 128 段
+（期望 128）、`[check] PASS`。需要时从 git 历史（本次提交之前）取回即可直接运行。
 
-**这次补的文档缺口**（此前 `tools/` 在 `README.md` 中零提及，`Contrib` 的四个取值
-也从未解释，等于功能存在但没有入口）：
+**验证**：`tools/` 不在编译链上，删除本身不改二进制。两处注释改动使 `NemohAll`
+重链（`e20e4935` → `2e15d995`），但 37 字节差异与计算无关，是**诊断信息里的源码
+行号**：4 字节在 PE 头（时间戳、校验和），33 字节在 `.text` 的「行号立即数」与
+`.rdata` 的 `In file '…MPP_DriftCombine.f90', around line 109` → `110` 这类字符串
+——`MPP_DriftCombine.f90` 头部注释由 1 行改为 2 行，其后行号整体 +1，于是所有
+带行号的错误报告跟着变。计算路径的代码段与数据表逐字节相同。`QTFall` 未重链，
+仍 `804fa6fc`。
 
-- 新增 **Second-order QTF: what `Contrib` selects** 一节：`1`–`4` 各自的物理含义、
-  `2` 的 Pinkster 项只作用于差频、`4` 需要自由面网格；并写明重编号规则
-  （旧文件 `2 → 3`、`3 → 4`）以及 `preProc` 的两条相关诊断。
-- 新增 **Free-surface mesh for `Contrib = 4`** 小节：网格的几何契约（原点居中、
-  外边界为 `Rext` 圆弧、内外环闭合、无面元跨过水线）与 `gen_fs_mesh.py` 的调用示例。
-- 新增 **Offline drift-force combination** 小节：`nemoh_drift_unify.py` 的口径
-  （水平取远场 Kochin、垂向取近场 Pinkster、绕 COG）与全部选项。
+同源旧 / 新 exe 各跑一遍 `testMPV`（单线程 `threads = 1`，两目录完全隔离）：
+`results/`、`mesh/`、`Motion/`、`Mechanics/`、`QTFPreprocOut/` 共 **690 个文件逐
+字节全等**（含 5 张 QTF 表），两个 exe 均 rc=0；唯一不同的是 `logfile.txt`——
+时间戳与墙钟耗时，属预期。
+
+**连带改动**：
+
+- `README.md` 的 **Free-surface mesh for `Contrib = 4`** 与 **Offline drift-force
+  combination** 两小节改为只描述格式契约与程序自身行为，不再给脚本用法。
+- `postProcessor/Main.f90:277`、`postProcessor/MPP_DriftCombine.f90:42` 各有一处
+  指向 `tools/nemoh_drift_unify.py` 的注释，改为中性表述。
+- **保留** `Contrib` 四个取值的说明 —— 那是程序输入的语义，与脚本无关。
+
+本文档 §1–§8 中提及 `tools/*.py`、`tools/qtf_table_probe/`、`tools/apd_table_probe/`
+的段落属历史记录，对应版本当时确实包含这些文件。
 
 ### 9.7 `Mesh/` 目录只留编译链需要的 3 个文件
 
