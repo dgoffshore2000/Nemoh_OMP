@@ -1,10 +1,16 @@
 !--------------------------------------------------------------------------------------
-!   Reviewed by : Gao Wei
+!   Modified by : Gao Wei
 !   Baseline    : NEMOH v3.x upstream master (LHEEA Lab., Ecole Centrale de Nantes, 2022)
 !   Series      : Nemoh_OMP 1.0 ... 1.75, core1.01 (2026-11)
 !
-!   Status: unmodified - identical to upstream NEMOH v3.x
-!   in this release.
+!   Changes in this file
+!     - No change to the code.  This notice block is the only difference:
+!       everything below it reproduces the upstream file byte for byte
+!       (checked against gitlab.com/lheea/Nemoh master on 2026-11-25).
+!     - Third-party code: Numath Library / J-P Moreau (see the references in the body).
+!       The block is added, the code is untouched.
+!     - The module is part of the OpenMP / new-solver path unchanged; the
+!       block says so explicitly when this tree is diffed against upstream.
 !--------------------------------------------------------------------------------------
 
 MODULE MBESSEL

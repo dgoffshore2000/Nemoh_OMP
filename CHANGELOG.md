@@ -1040,3 +1040,79 @@ libDelhommeau 5 个 783 行（2.6%）；其余 3 个 2 442 行（8.0%）。原�
 `testMPV` 单线程与改前的 `e20e4935`/`804fa6fc` 对跑：`results/`、`mesh/`、
 `Motion/`、`Mechanics/`、`QTFPreprocOut/` 共 **690 个文件逐字节全等**（含 5 张
 QTF 表），两个 exe 均 rc=0，仅 `logfile.txt` 的时间戳不同。
+
+### 9.10 修改归属落到每个文件：戳记、版权、清单
+
+§9.9 的审计偏在「补缺口」，有一处收得过头，另有几处版权年份没跟着走。本轮把
+「谁改了什么」逐文件落实，原则是：**改动必须看得见，没改动也要说清是没改**。
+
+**1. 8 个文件从 `Reviewed by` 改回 `Modified by`**
+
+§9.9 第 2 条把「头部插入声明块」排除在「修改」之外，标成 `Reviewed by : Gao Wei`
+加 `Status: unmodified`。这与事实不符——对该文件而言，插入声明块就是一次改动，
+GPLv3 §5(a) 要求的正是「声明你改了这些文件以及改动日期」。现改为
+`Modified by : Gao Wei`，并在清单里把话说明白：
+
+    - No change to the code.  This notice block is the only difference:
+      everything below it reproduces the upstream file byte for byte
+      (checked against gitlab.com/lheea/Nemoh master on 2026-11-25).
+
+涉及 `Common/Constants.f90`、`Common/Face.f90`、`Common/MCallInterp.f90`、
+`QTF/PreProcessor/MInfluenceMatrix.f90`、`Solver/Core/COM_VAR.f90`、
+`Solver/Core/OUTPUT.f90`、`external/MBESSEL.f90`、`external/MROMBERG.f90`。
+每一条都做了整文件逐行比对（不是只看头部）：除声明块外与上游完全相同。
+
+**2. `Solver/Core/M_GREEN_LIB.f90` 版权写错**
+
+core1.01 新增的适配层，头部却沿用 `Copyright (C) 2022 - LHEEA Lab.`。改为
+`Copyright (C) 2026 - Gao Wei` 加 NEMOH 版权归属说明，并补标准
+`Changes in this file`：四个运行期开关（`LIB_RANKINE` / `LIB_APD` / `LIB_ASYM` /
+`LIB_WAVE`）、归一到 `1/(4π)` × 面元面积 × 高斯权的推导与逐元核对、默认 native。
+
+**3. 10 个「新模块」的版权仍是 LHEEA 2022**
+
+清单里写着 "New module"/"New file"，版权行却是 2022：`Common/MBinary.f90`、
+`Common/MDirectory.f90`、`Common/MLog.f90`、`Common/MReport.f90`、
+`Common/Logfile.f90`、`QTF/Solver/MQSolverPinkster.f90`、
+`Solver/Core/PANEL_VELOCITY.f90`、`postProcessor/MPP_{DriftCombine,FarField,NearField}.f90`。
+统一改为：
+
+    Copyright (C) 2026 - Gao Wei
+    Part of Nemoh_OMP, a fork of NEMOH.  This file does not exist upstream;
+    the routines it holds are either new or taken from NEMOH sources, and the
+    parts taken from NEMOH stay under
+    Copyright (C) 2022 - LHEEA Lab., Ecole Centrale de Nantes, UMR CNRS 6598
+
+**4. `MROMBERG.f90` 的许可登记错了**
+
+§9.9 写「`MBESSEL`/`MROMBERG` 上游本身无版权头」。逐行看正文，`MROMBERG` 的
+`Licensing:` 段自述 "This code is distributed under the GNU LGPL license."
+（John Burkardt，2013-02-28）。`THIRD_PARTY_NOTICES.txt` 3.2 已拆成两条：
+MBESSEL = Numath Library、确实无声明；MROMBERG = LGPL，并写明 LGPL 与 GPLv3
+的相容依据（LGPL 2.1 §3 / 3.0 §3 的转换条款）与「再分发须保留声明」的义务。
+小节编号顺延为 3.4 / 3.5，`RELEASE_NOTES.txt` 的指向同步改为 3.1–3.3。
+
+**5. `Solver/Core/GREEN_1.f90` 补标准清单**
+
+原来只有一段散文式 `Status:`。改成 `Changes in this file` 三条：core1.01 唯一
+新增的分支（`COMPUTE_S0` 头部把 Rankine 部分交给 libDelhommeau）与它的那一行
+`USE`、两种实现逐元比对逐位一致、默认 `LIB_RANKINE = .FALSE.` 时与 1.75 逐字节
+相同。与上游 diff 核对：除该分支与 `USE` 外无其他差异。
+
+**6. README 的改动对照表重写**
+
+9 行两列改为 12 行四列（方面 / 改了什么 / 主要文件 / 实测与验收），每行给出
+可查的文件名与可复现的数字：16 vs 1 线程末位差 ~1e-6、大网格求逆降约 25 倍、
+远场 Fx/Fy 与 AQWA 相关 1.000（MAE 0.14 / 0.10）、组合输出与离线重算
+max|Δ| = 0、689 个文件逐字节、路线 A 总 QTF 偏差 2.05E-05。表格前加一句指路：
+每一行对应的文件头部都有 `Changes in this file`。
+
+**验证**：本轮只动注释与文档，两个可执行文件因行号平移都重链：`NemohAll`
+`bb333520` → `93bf7582`、`QTFall` `64ca2799` → `a6384293`。`testMPV` 单线程与
+上一版对跑，`results/`、`mesh/`、`Motion/`、`Mechanics/`、`QTFPreprocOut/` 共
+**690 个文件逐字节全等**（含 5 张 QTF 表），两个 exe 均 rc=0，仅 `logfile.txt`
+时间戳不同。
+
+**说明**：把全部 73 个源文件与上游 master 逐一比对时，gitlab.com 触发了限流
+（HTTP 429），只取到 9 + 5 个文件。这 14 个都做了整文件比对；其余文件的清单
+来自开发时的实际改动记录，未再逐个回溯核对。

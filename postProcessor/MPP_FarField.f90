@@ -1,5 +1,10 @@
 !--------------------------------------------------------------------------------------
 !
+!    Copyright (C) 2026 - Gao Wei
+!
+!    Part of Nemoh_OMP, a fork of NEMOH.  This file does not exist upstream;
+!    the routines it holds are either new or taken from NEMOH sources, and the
+!    parts taken from NEMOH stay under
 !    Copyright (C) 2022 - LHEEA Lab., Ecole Centrale de Nantes, UMR CNRS 6598
 !
 !    This program is free software: you can redistribute it and/or modify

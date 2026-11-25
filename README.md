@@ -29,17 +29,23 @@ G. Delhommeau, A. Babarit, J. Singh, P. Guével, J.C. Daubisse, R. Kurnia.
 
 ## 相对上游的主要改动
 
-| 方面 | 内容 |
-|---|---|
-| 并行 | BEM 主链按 problem 级 OpenMP 并行（含 QTF 三阶段），结果与串行逐位相同 |
-| 性能 | 解方程改为 LU 分解 + 多右端回代（大网格求逆降约 25 倍）；矩阵共享/私有策略可选 |
-| 配置 | 一个 `nemoh.conf` 管全链，查找顺序 `$NEMOH_CONF` → 算例目录 → exe 目录 |
-| 输入 | `Nemoh.cal` 支持简化布局（点/面数自动统计、DOF 掩码、静水力开关）；经典布局仍兼容 |
-| 二阶 | 近场（Pinkster 压力积分，可逐体）+ 远场（Kochin 动量法）+ 组合输出 `Drift_Force_unified.tec` |
-| QTF | `QTFall` 单进程跑三阶段；差频虚部改 AQWA/WAMIT 约定；新增 Pinkster 解析项（`Contrib`） |
-| 单进程 | `NemohAll` 一次跑完 preProc → solver → postProc（`--upto=pre\|solver\|post` 可分阶段） |
-| 健壮性 | 坏输入一律显式失败而非静默出错值；结果 NaN 全矩阵自检；几何拓扑检查 |
-| 内核 | 可选 `libDelhommeau`（Apache-2.0）Green 函数实现，默认仍用原生内核 |
+下表是逐项改动与它的证据。**每一行都对应源码里可查的改动**：该列出的文件在头部另有
+`Changes in this file` 逐条说明（见上一节的修改声明）。
+
+| 方面 | 改了什么 | 主要文件 | 实测 / 验收 |
+|---|---|---|---|
+| 并行 | BEM 主链按 problem 级 OpenMP 并行，QTF 三阶段同样并行；面元的临时数组改为线程私有、每线程分配一次，不再 N² 次；取出的源面元缓存复用 | `Solver/Core/GREEN_2.f90`、`Solver/NEMOH.f90`、`QTF/Solver/MQSolver.f90`、`QTF/PreProcessor/MQpreprocessor.f90` | 16 线程 vs 1 线程末位差 ~1e-6（浮点求和次序），线程数不改变算法 |
+| 求解器 | Gauss-Jordan 全逆改为 LU 分解 + 多右端回代（`solver = lu`，默认）；保留 `gauss` 与 legacy `invert`；影响矩阵可共享或私有（`matrix = auto`） | `Solver/Core/M_SOLVER.f90`、`Solver/Core/SOLVE_BEM_DIRECT.f90`、`Common/MConfig.f90` | 大网格求逆降约 25 倍；`invert` 只为复现 2026 年前的结果 |
+| 配置 | 一个 `nemoh.conf` 管全链（pre / solver / post / QTF），查找顺序 `$NEMOH_CONF` → 算例目录 → exe 目录；优先级 内置 < `input_solver.txt` < 环境变量 < `nemoh.conf` | `Common/MConfig.f90` | 启动横幅打印实际生效的配置文件与线程数 |
+| 日志 | 统一控制台版式：横幅、编号小节、对齐的 key = value、pip 式进度条；警告计数并落盘 | `Common/MReport.f90`、`Common/MLog.f90`、`Common/Logfile.f90` | 纯 ASCII（GBK 控制台），`progress = plain\|bar\|off` |
+| 输入 | `Nemoh.cal` 支持简化布局：点/面数自动统计、DOF 掩码、静水力开关；经典布局仍兼容 | `Common/MNemohCal.f90`、`preProcessor/Main.f90`、`preProcessor/BodyConditions.f90` | 上游算例不改一行即可运行（现仓库只留 `testMPV`） |
+| 二阶漂移力 | 近场 Pinkster 压力积分（可逐体）、远场 Kochin 动量法；`n_z = 0` 使水平分量严格用远场；`Near-field = 2` 另写组合文件 `Drift_Force_unified.tec` | `postProcessor/MPP_NearField.f90`、`MPP_FarField.f90`、`MPP_DriftCombine.f90`、`QTF/Solver/MQSolverPreparation.f90` | 远场 Fx/Fy 与 AQWA 相关系数 1.000、MAE 0.14 / 0.10（分母取联合峰值）；组合输出与离线重算逐点 max\|Δ\| = 0 |
+| QTF | `QTFall` 单进程跑 preProc → solver → postProc；差频虚部改为 AQWA/WAMIT 约定；新增 Pinkster 解析项，`Contrib` 1/2/3/4 分别对应 DUOK / +Pinkster(仅差频) / +HASBO / 全量（才需自由面网格）；超出的一阶表上限的和频半支置零 | `QTF/All/Main.f90`、`QTF/Solver/MQSolverPinkster.f90`、`MQSolverAsymp.f90`、`QTF/PreProcessor/MInfluenceMatrix.f90` | 相对 1.75 的 689 个输出文件逐字节一致（含 5 张 QTF 表） |
+| 相位参考 | `phase refer 0\|1` 选原点或 COG，`φ_cog = φ_org + k[(x_G − X_eff)cosβ + (y_G − Y_eff)sinβ]`，只在写文件那一刻平移 | `Common/MNemohCal.f90`、`postProcessor/MPP_Compute_RAOs.f90`、`postProcessor/Main.f90` | 默认 0 时输出与旧版逐字节相同 |
+| 单进程 | `NemohAll` 一次跑完三阶段，`--upto=pre\|solver\|post` 可分阶段停；`--- Hydrostatic ---` 只算静水力 | `SolverAll/NemohMain.f90`、`Solver/EntrySolver.f90`、`preProcessor/EntryPre.f90`、`postProcessor/EntryPost.f90` | 与原三个独立可执行的结果一致 |
+| 健壮性 | 坏输入一律显式失败而非静默出错值；结果 NaN 全矩阵自检；网格拓扑检查；`X0(0)` 在 `Y = 0` 时未初始化（上游缺陷）改为显式置 0 | `Common/Elementary_functions.f90`、`preProcessor/Mesh.f90`、`Common/Mesh.f90`、`Common/Identification.f90` | 修 `X0(0)` 后 ASYMP 与总 QTF 不再在对角 `w1 = w2` 行出现 NaN |
+| 内核 | 可选 `libDelhommeau`（Apache-2.0）Green 函数实现：路线 A 取 Rankine + APD 表 + 渐近式，路线 B 另取波部；运行期开关 `NEMOH_GREEN_LIB`，默认 native | `Solver/Core/M_GREEN_LIB.f90`、`GREEN_1.f90`、`GREEN_2.f90`、`INITIALIZE_GREEN.f90` | 默认设置下与 1.75 逐字节相同；路线 A 总 QTF 最大偏差 2.05E-05 |
+| 验收 | 逐字节回归线：同一算例、同一线程数，`results/`、`mesh/`、`Motion/`、`Mechanics/`、`QTFPreprocOut/` 全部比对 | `TestCases/testMPV` | MPV（43 周期 × 9 浪向 + 五张 QTF 表）689 个文件全等 |
 
 ## 本仓库不含二进制文件
 

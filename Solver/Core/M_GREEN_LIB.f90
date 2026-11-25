@@ -1,6 +1,9 @@
 !--------------------------------------------------------------------------------------
 !
-!    Copyright (C) 2022 - LHEEA Lab., Ecole Centrale de Nantes, UMR CNRS 6598
+!    Copyright (C) 2026 - Gao Wei
+!
+!    Part of Nemoh_OMP, a fork of NEMOH
+!    (NEMOH: Copyright (C) 2022 - LHEEA Lab., Ecole Centrale de Nantes, UMR CNRS 6598)
 !
 !    This program is free software: you can redistribute it and/or modify
 !    it under the terms of the GNU General Public License as published by
@@ -14,6 +17,26 @@
 !
 !    You should have received a copy of the GNU General Public License
 !    along with this program.  If not, see <http://www.gnu.org/licenses/>.
+!--------------------------------------------------------------------------------------
+!
+!--------------------------------------------------------------------------------------
+!   Modified by : Gao Wei
+!   Baseline    : NEMOH v3.x upstream master (LHEEA Lab., Ecole Centrale de Nantes, 2022)
+!   Series      : Nemoh_OMP 1.0 ... 1.75, core1.01 (2026-11)
+!
+!   Changes in this file
+!     - New module in core1.01; no part of it is upstream NEMOH code.
+!     - Adapter between the Nemoh Green-function layer and libDelhommeau: the
+!       four run-time switches LIB_RANKINE / LIB_APD / LIB_ASYM / LIB_WAVE
+!       choose whether the Rankine part, the APD tables, the asymptotic form
+!       and the wave part come from the native code or from the library, so
+!       that one binary can A/B the two implementations on the same case.
+!     - Normalisation and the panel / quadrature factors are derived and then
+!       checked element by element against the native code: one coefficient,
+!       1/(4*pi) times panel area times the Gauss weight, for the potential
+!       and for the gradient alike, finite and infinite depth alike.
+!     - Default selection is the NATIVE kernel: with NEMOH_GREEN_LIB unset the
+!       results are byte-identical to Nemoh_OMP 1.75.
 !--------------------------------------------------------------------------------------
 !
 ! M_GREEN_LIB -- adapter between the Nemoh Green-function layer and libDelhommeau

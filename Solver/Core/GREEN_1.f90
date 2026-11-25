@@ -26,10 +26,15 @@
 !   Baseline    : NEMOH v3.x upstream master (LHEEA Lab., Ecole Centrale de Nantes, 2022)
 !   Series      : Nemoh_OMP 1.0 ... 1.75, core1.01 (2026-11)
 !
-!   Status: unmodified algorithmically - identical to upstream NEMOH v3.x.
-!   core1.01 adds ONE optional branch at the head of COMPUTE_S0 (the Rankine
-!   part can be delegated to libDelhommeau, NEMOH_GREEN_LIB=A/B).  With the
-!   default setting (native) the routine is the original one, unchanged.
+!   Changes in this file
+!     - core1.01 only; everything else in the routine is the upstream code.
+!     - One optional branch at the head of COMPUTE_S0 delegates the Rankine
+!       part to libDelhommeau (NEMOH_GREEN_LIB = A or B), plus the single USE
+!       of M_GREEN_LIB that it needs.  Both implementations were checked
+!       element by element and agree bit for bit on 2000 samples.
+!     - Inert by default: LIB_RANKINE is .FALSE. unless NEMOH_GREEN_LIB asks
+!       for the library kernel, and with the native kernel the results are
+!       byte-identical to Nemoh_OMP 1.75.
 !--------------------------------------------------------------------------------------
 
 MODULE GREEN_1
