@@ -966,7 +966,7 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 | git 不可撤销 | 51 MB 的 DLL 进历史后每次重编再叠一份，克隆成本永久上涨；打进 zip 挂在 Release 上则零成本 |
 | GPLv3 §6 更干净 | 只发源码天然不触发「交付二进制须附 Corresponding Source」；发二进制时才需要遵守，此时源码就在同一仓库，指向一个 URL 即可满足 |
 
-**Release 附件**（Windows x86-64，`Nemoh_OMP_core1.01.1_win64.zip`，14.34 MB / 解压 51 MB，zip 本身 md5 `f4a4fcf9`）：
+**Release 附件**（Windows x86-64，`Nemoh_OMP_core1.01.1_win64.zip`，14.34 MB / 解压 51 MB，zip 本身 md5 `d50ca8cf`，§9.12 换入真实仓库地址后重打）：
 
 | 内容 | 说明 |
 |---|---|
@@ -1151,7 +1151,8 @@ QTF 虚部符号约定、`nemoh.conf` 查找顺序与示例、`Nemoh.cal` 两种
 - README 里原本只说「Releases 页」「本仓库 issue 区」的地方改成可点的链接：
   `<…/releases>` 与 `<…/issues>`（中英各一处）。
 - `RELEASE_NOTES.txt` 顶部的 `<your-account>` 占位符换成实际地址，并删去
-  "replace before release" 的提示。
+  "replace before release" 的提示；发布 zip 随之重打（md5 `d50ca8cf`），§9.8 的
+  校验和同步。
 - 本文件 §9.8 末尾原写「发布前必须替换 `<your-account>`」，改为记录已落定的地址。
 
 仓库名用 `Nemoh_OMP`，与程序名、构建产物的可执行文件名一致，也与 zip 内的版本串
