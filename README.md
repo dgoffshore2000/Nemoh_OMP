@@ -300,6 +300,58 @@ section 4 is always the global `Nradtot x Nradtot` matrix set, identical to
 With `Hydrostatic = 0` the file is not written and an existing one is left
 untouched, like every other hydrostatic output.
 
+## Second-order QTF: what `Contrib` selects
+
+The QTF block of `Nemoh.cal` picks how many second-order terms are kept:
+
+| `Contrib` | Terms | Notes |
+|---|---|---|
+| 1 | DUOK | quadratic (first-order x first-order) only |
+| 2 | DUOK + PINKSTER | adds the analytic replacement of the second-order potential (AQWA manual 5.6), **difference frequency only** |
+| 3 | DUOK + HASBO | adds the second-order potential on the body |
+| 4 | DUOK + HASBO + HASFS + ASYMP | full QTF; **requires a free-surface mesh** |
+
+The numbering was renumbered when the Pinkster term was introduced (the old layout was
+1 = DUOK, 2 = DUOK + HASBO, 3 = full). A file written for the old numbering must be
+edited: 2 -> 3 and 3 -> 4. `preProc` warns when `Contrib = 3` comes with a free-surface
+mesh name, because that is the fingerprint of the old "full" case, and stops with an
+error when `Contrib = 4` has none.
+
+### Free-surface mesh for `Contrib = 4`
+
+The free-surface mesh is a separate file named on the mesh line of the QTF block. Its
+format is the same static Nemoh format as the body mesh, but with a hard geometric
+contract: centred on the origin, outer boundary a circular arc of radius `Rext`, inner
+and outer rings closed, and no panel crossing the body waterline.
+
+`tools/gen_fs_mesh.py` builds one from the body mesh:
+
+```shell
+python tools/gen_fs_mesh.py TestCases/testMPV/MPV.dat -o fs.dat \
+       --rext 150 --wmin 0.2 --wmax 3.0
+```
+
+It reads the waterline loops off the body mesh, recovers the footprint of each column
+or hull on the free surface, and meshes "cross-shaped blocks inside a square, square to
+circular ring outside". `--rext` and the four `--h-*` cell sizes control resolution;
+`--wmin` / `--wmax` only drive a wavelength-resolution check, they do not change the
+mesh. Needs NumPy.
+
+### Offline drift-force combination
+
+`tools/nemoh_drift_unify.py` reproduces, outside the solver, what `Near-field = 2`
+writes automatically: horizontal components (Fx, Fy, Mz) from
+`results/Farfield_Force.tec`, vertical ones (Fz, Mx, My) from
+`results/Nearfield_Force.tec`, moments referred to the COG. It is useful when you want
+another convention without re-running the solve:
+
+```shell
+python tools/nemoh_drift_unify.py TestCases/testMPV --horizontal near --moment-ref origin
+```
+
+Pure standard library, no dependency. Options are `--near`, `--far`, `--out`, `--csv`,
+`--detail`, `--dry-run`.
+
 ## Running the example case
 
 `TestCases/testMPV` is a complete case, ready to run: a 1201-node / 1132-panel ship,

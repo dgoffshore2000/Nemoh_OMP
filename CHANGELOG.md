@@ -879,3 +879,30 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 **副作用**：`solver = gmres` 这个选项仍保留在 `Common/MConfig.f90` 里（解析后
 在求解阶段报错退出）。若日后要重新验证并行下的 GMRES，需从 git 历史
 （本次提交之前）取回这三个 `.f` 文件并重新加入源清单。
+
+### 9.6 `tools/` 两份脚本：都保留，并补上了入口文档
+
+判断依据是「有没有替代路径」，不是看体积。两份都留：
+
+| 脚本 | 依赖 | 为什么不能删 |
+|---|---|---|
+| `gen_fs_mesh.py` | NumPy | `Contrib = 4`（Full QTF）**必须**有自由面网格，而源码里只有读取（`QTF/Common/MReadInputFiles.f90` 的 `READ_PREPARE_FREESURFACE_MESH`），没有生成器。本脚本是唯一的生成入口 |
+| `nemoh_drift_unify.py` | 纯标准库 | 与本程序的 `postProcessor/MPP_DriftCombine.f90` 是两份独立实现，互为交叉校验；且换口径（`--horizontal near`、`--moment-ref origin`）不必重跑求解器 |
+
+`gen_fs_mesh.py` 实测（`TestCases/testMPV/MPV.dat`，`--rext 150`）：4797 节点 /
+4720 面板 / 160 边界段，输出首行 `0 4797 4720 160` 与
+`READ_PREPARE_FREESURFACE_MESH` 读的 `ISym / Npoints / Npanels / NbdyLines`
+逐项对应；自带几何自检 `area 70685.3 m2`（解析 70671.1，差 0.02 %）、外边界
+128 段（期望 128）、`[check] PASS`。对非轴对齐 footprint（MPV 是船体，不是立柱
+平台）会给出告警并把开孔退化为包围盒——行为是明示的，不是静默出错。
+
+**这次补的文档缺口**（此前 `tools/` 在 `README.md` 中零提及，`Contrib` 的四个取值
+也从未解释，等于功能存在但没有入口）：
+
+- 新增 **Second-order QTF: what `Contrib` selects** 一节：`1`–`4` 各自的物理含义、
+  `2` 的 Pinkster 项只作用于差频、`4` 需要自由面网格；并写明重编号规则
+  （旧文件 `2 → 3`、`3 → 4`）以及 `preProc` 的两条相关诊断。
+- 新增 **Free-surface mesh for `Contrib = 4`** 小节：网格的几何契约（原点居中、
+  外边界为 `Rext` 圆弧、内外环闭合、无面元跨过水线）与 `gen_fs_mesh.py` 的调用示例。
+- 新增 **Offline drift-force combination** 小节：`nemoh_drift_unify.py` 的口径
+  （水平取远场 Kochin、垂向取近场 Pinkster、绕 COG）与全部选项。
