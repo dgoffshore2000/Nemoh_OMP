@@ -326,11 +326,11 @@ contract: centred on the origin, outer boundary a circular arc of radius `Rext`,
 and outer rings closed, and no panel crossing the body waterline.
 
 This repository ships no generator for it — the program only reads such a mesh, and
-building one is left to the user. The format is the same static Nemoh format as the
-body mesh, so any mesher that satisfies the four geometric conditions and writes the
-`ISym / Npoints / Npanels / NbdyLines` header will be read; a structured grid in polar
-or block form is enough. An earlier revision of this branch carried a generator for
-the case at hand; it can be recovered from the version history if needed.
+building one is left to the user: any mesher that honours the four geometric
+conditions and writes the `ISym / Npoints / Npanels / NbdyLines` header will be read,
+a structured grid in polar or block form is enough. An earlier revision of this branch
+carried a generator for the case at hand; it can be recovered from the version history
+if needed.
 
 ### Offline drift-force combination
 
