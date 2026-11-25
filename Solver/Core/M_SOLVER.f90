@@ -27,8 +27,8 @@
 !
 !--------------------------------------------------------------------------------------
 !   Modified by : Gao Wei
-!   Baseline    : NEMOH V1.0 (LHEEA Lab., Ecole Centrale de Nantes, 2022)
-!   Series      : Nemoh_OMP 1.0 ... 1.74, development of 1.75 (2026-11)
+!   Baseline    : NEMOH v3.x upstream master (LHEEA Lab., Ecole Centrale de Nantes, 2022)
+!   Series      : Nemoh_OMP 1.0 ... 1.75, core1.01 (2026-11)
 !
 !   Changes in this file
 !     - LU inversion parallelised over the columns; the driver selects

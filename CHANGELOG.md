@@ -336,10 +336,14 @@ Apache-2.0 的 libDelhommeau **不会**使程序整体变为 Apache-2.0，也不
 
 | 代码 | 数量 | 行数 | 占比 | 许可 |
 |---|---|---|---|---|
-| 带 GPL 版权头的 `.f90` | 61 个 | 27 168 | 82.6% | GPLv3 or later |
-| `libDelhommeau/src/*.f90`（未修改） | 6 个 | 1 032 | 3.1% | Apache-2.0 |
-| 无版权头的其余文件（含第三方数值库 2 442 行 + IO/构建骨架约 1 000 行） | 20 个 | 4 700 | 14.3% | 随整体 |
-| 合计 | 87 个 | 32 900 | 100% | **GPLv3** |
+| 带 GPLv3 许可头的 `.f90` | 65 个 | 27 233 | 89.4% | GPLv3 or later |
+| `libDelhommeau/src/*.f90`（未修改；4 个带 Apache 头，`float64.f90` 7 行无头） | 5 个 | 783 | 2.6% | Apache-2.0 |
+| 无许可头的其余文件（`MBESSEL`、`MROMBERG`、`linear_interpolation_module`） | 3 个 | 2 442 | 8.0% | 随整体 GPLv3；其中 `linear_interpolation_module` 原作者声明 BSD |
+| 合计 | 73 个 | 30 458 | 100% | **GPLv3** |
+
+表内数字是发布版的实测（删掉 `external/` 死代码、并给 9 个新增文件补上许可头
+之后重算）。此前一版写「61 个 / 27 168 行 / 82.6%、合计 87 个 / 32 900 行」，
+那包含了已删除的 GMRES 三个 `.f`、`matrices.f90` 与未补头的文件；核对过程见 §9.9。
 
 兼容性是单向的：Apache-2.0 组件**可以**进入 GPLv3 工程整体分发，反向不成立。
 **换核改变的是"这 3% 由谁授权"，不改变"整个程序适用哪个协议"。** 想改整体许可，
@@ -361,7 +365,8 @@ Apache-2.0 的 libDelhommeau **不会**使程序整体变为 Apache-2.0，也不
 
 | 项 | 位置 | 依据 |
 |---|---|---|
-| 第三方组件声明 | 树根 `THIRD_PARTY_NOTICES.txt`，同时放到 `bin` | Apache-2.0 §4(a) |
+| 第三方组件声明 | 树根 `THIRD_PARTY_NOTICES.txt`，预编译包内也带一份（`bin/` 已在 §9.2 删除） | Apache-2.0 §4(a)、BSD-3、GCC RLE |
+| 许可证副本 | 仓库 `licenses/`：Apache-2.0、OpenBLAS 的 BSD-3、GCC RLE；随 Release zip 一同分发 | 各许可条款要求分发目标码时提供副本（§9.9 第 5 条） |
 | 启动横幅许可声明 | `Common/MReport.f90`：GPLv3 / 无担保 / 可再分发 / 须附 Corresponding Source，并列出 libDelhommeau 的 Apache-2.0 归属 | GPLv3 §5(d)，许可证附录建议终端程序启动时打印 |
 | 版本串 | `Nemoh_OMP_core1.01` → `core1.01.1` | 使带声明的二进制与 core1.01 不同名，避免混淆 |
 
@@ -961,17 +966,77 @@ cd build/build_master && cmake --build . --parallel 1     # 全量重编，3 min
 | git 不可撤销 | 51 MB 的 DLL 进历史后每次重编再叠一份，克隆成本永久上涨；打进 zip 挂在 Release 上则零成本 |
 | GPLv3 §6 更干净 | 只发源码天然不触发「交付二进制须附 Corresponding Source」；发二进制时才需要遵守，此时源码就在同一仓库，指向一个 URL 即可满足 |
 
-**Release 附件**（Windows x86-64，`Nemoh_OMP_core1.01.1_win64.zip`，14.3 MB / 解压 51 MB，zip 本身 md5 `944a40e0`）：
+**Release 附件**（Windows x86-64，`Nemoh_OMP_core1.01.1_win64.zip`，14.34 MB / 解压 51 MB，zip 本身 md5 `f4a4fcf9`）：
 
 | 内容 | 说明 |
 |---|---|
-| `NemohAll.exe`（2 877 716 B）、`QTFall.exe`（2 854 195 B） | 与本版源码同源构建，md5 `2e15d995` / `804fa6fc` |
+| `NemohAll.exe`（2 877 716 B）、`QTFall.exe`（2 854 195 B） | 与本版源码同源构建，md5 `bb333520` / `64ca2799`（§9.9 改头后重编，见该节） |
 | `libgcc_s_seh-1` `libgfortran-5` `libgomp-1` `libquadmath-0` `libwinpthread-1` `openblas` | 六个 DLL 即全部直接与间接依赖，`objdump -p` 已核对；缺一个都起不来 |
 | `nemoh.conf` | 发布版把 `threads` 设为 `0`（跟随 `OMP_NUM_THREADS`，否则用满所有核）：仓库里那份钉 `16` 是开发机配置，装到 4 核机器上会超订 |
-| `THIRD_PARTY_NOTICES.txt` | 第三方许可 |
+| `LICENSE.txt`、`licenses/` | GPLv3 全文；libDelhommeau 的 Apache-2.0、OpenBLAS 的 BSD-3、GCC RLE 三份副本（Apache 与 BSD 条款要求随二进制提供，§9.9 第 5 条） |
+| `THIRD_PARTY_NOTICES.txt` | 第三方许可与使用范围 |
 | `RELEASE_NOTES.txt` | 内容清单、运行方法、md5、GPLv3 §6 的源码指向（中英双版） |
 | `example/testMPV/` | 完整算例（`MPV.dat` + `Nemoh.cal`，128 KB）：只下 zip 的人也能立刻跑通，不必先去翻仓库 |
 
 **冒烟验证**：把 zip 解压到空目录，按 `RELEASE_NOTES.txt` 的步骤把 exe / dll / `nemoh.conf` 拷进 `example/testMPV/`，`NemohAll.exe --upto=pre` rc=0，`mesh/` 与 `results/Summary.dat` 等产物齐备——证明运行库齐全、不依赖开发机环境，且文档给的步骤照抄可行。
 
 **发布前必须替换**：`RELEASE_NOTES.txt` 顶部与其中的 `<your-account>` 占位符要换成实际仓库地址；若打 tag，tag 名与 zip 里的版本串 `Nemoh_OMP_core1.01.1` 保持一致。
+
+### 9.9 声明审计：逐文件核对版权/许可头，补齐缺口
+
+发布前把「声明」这条线从头核了一遍：73 个 Fortran 源文件逐个看头，再把声称
+unmodified 的文件与上游 master 抓下来逐行 diff，最后对 README / RELEASE_NOTES /
+THIRD_PARTY_NOTICES 的措辞逐句核事实。发现并修掉 6 类问题。
+
+**1. 9 个本项目新增的文件完全没有许可声明** —— `Common/MConfig.f90`、
+`SolverAll/NemohMain.f90`、`QTF/All/Main.f90`、`QTF/{Pre,Solver,Post}Processor/Standalone.f90`、
+`Solver/EntrySolver.f90`、`preProcessor/EntryPre.f90`、`postProcessor/EntryPost.f90`。
+它们只有功能说明，读者据此无法判断该文件的许可。已补 GPLv3 头部（含
+`Copyright (C) 2026 - Gao Wei` 与「NEMOH 版权仍归 LHEEA」的说明），格式与上游
+既有头部一致，共 20 行。
+
+**2. 8 个文件自相矛盾**：头部写 `Modified by : Gao Wei`，下一行又写
+`Status: unmodified - identical to upstream NEMOH V1.0`。与上游 master 逐行 diff
+确认它们确实只差这一块插入的注释（其余逐字节相同），故把戳记改为
+`Reviewed by : Gao Wei`，不再声称修改。
+
+**3. 三处版本表述不一致**：`Baseline` 行写 `NEMOH V1.0`（那是 2014 年文件自带
+的旧横幅，不是分支点），README 写「上游基线为 NEMOH v3 系列」。核对上游
+master 的 `preProcessor/Main.f90` 与本树一致，故统一改为
+`Baseline : NEMOH v3.x upstream master (LHEEA Lab., Ecole Centrale de Nantes, 2022)`；
+`Series` 行由 `1.0 ... 1.74, development of 1.75` 统一为 `1.0 ... 1.75, core1.01`；
+`Status` 行里的 `upstream NEMOH V1.0` 一并改为 `v3.x`。共 67 个文件。
+
+**4. `THIRD_PARTY_NOTICES.txt` 有一处实质性错误**：
+`external/linear_interpolation_module.f90` 原写作「适用整体 GPLv3」，但它文件头
+自述 `author: Jacob Williams / license: BSD`，是**独立 BSD 代码**，不因被并入
+GPLv3 工程而改变许可。已重写第 3 节：分开写 BSD 组件、无声明的 `MBESSEL`/
+`MROMBERG`（Numath Library, Tuan Dang Trong，上游本身无版权头）、以及运行库。
+BSD 声明要求保留版权与许可声明，但该文件上游只写了「BSD」、未附全文，是本目录
+**唯一无法就地提供许可证副本的组件**，已在声明里点明，需要时向作者上游仓库取。
+
+**5. 预编译包缺三份必须随二进制提供的许可文本**：libDelhommeau 是 Apache-2.0
+（第 4(a) 条要求给副本）、`openblas.dll` 是 BSD-3-Clause（要求复现版权与免责
+声明）、五个 MinGW 运行库走 GCC RLE。此前 zip 里只有一份说明性质的
+`THIRD_PARTY_NOTICES.txt`，不满足「提供许可证副本」。新增仓库目录
+`licenses/`（4 个文件 + 索引）：Apache-2.0 副本、OpenBLAS 的 BSD-3 全文
+（取自其仓库）、GCC RLE 全文（取自编译器安装）、以及对应关系说明。
+
+**6. README 两处与事实不符**：
+- 标题「本仓库不提供预编译二进制」与下一段「Releases 有 zip」自相矛盾 ——
+  改为「本仓库不含二进制文件」。
+- 「Compilation was tested with GNU's gfortran and Intel's ifort」是从上游 README
+  原样继承的，本分支只用 MinGW-w64 gfortran 构建验证过 —— 改为分别陈述上游与
+  本分支的事实。
+- 另新增 **License** 一节：项目许可、许可证位置、逐文件修改声明入口、
+  `licenses/` 清单、GPLv3 §6 的对外分发要求。
+
+**数字更新**：GPLv3 头文件 56 → **65 个（27 233 行 / 30 458 行 = 89.4%）**；
+libDelhommeau 5 个 783 行（2.6%）；其余 3 个 2 442 行（8.0%）。原声明的
+「61 个 / 27 168 行 / 82.6%」「32 900 行」是删 `external/` 死代码之前的旧数。
+
+**验证**：头部改动只增删注释，但行号整体平移，故重编后 md5 必变
+（`NemohAll` `2e15d995` → `bb333520`、`QTFall` `804fa6fc` → `64ca2799`）。用
+`testMPV` 单线程与改前的 `e20e4935`/`804fa6fc` 对跑：`results/`、`mesh/`、
+`Motion/`、`Mechanics/`、`QTFPreprocOut/` 共 **690 个文件逐字节全等**（含 5 张
+QTF 表），两个 exe 均 rc=0，仅 `logfile.txt` 的时间戳不同。

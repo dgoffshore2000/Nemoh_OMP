@@ -1,9 +1,10 @@
 ================================================================================
  THIRD-PARTY NOTICES / 第三方组件声明
- Nemoh_OMP_core1.01
+ Nemoh_OMP_core1.01.1
 ================================================================================
 
-本程序包含下列第三方组件。各组件的版权与许可归属如下。本文件须随程序一同交付。
+本程序包含下列第三方组件。各组件的版权与许可归属如下。本文件须随程序一同
+交付（源码仓库、以及 Release 页的预编译包都必须带）。
 
 --------------------------------------------------------------------------------
 1.  libDelhommeau  —— Apache License 2.0
@@ -14,13 +15,17 @@
               以及上述各代码其他贡献者的工作
   来源        https://github.com/capytaine/libDelhommeau
               （Capytaine 项目的独立子库）
+  版权        Copyright (C) 2017-2019 Matthieu Ancellin
   许可        Apache License, Version 2.0
-  许可证副本  external\libDelhommeau\LICENSE
+  许可证副本  external/libDelhommeau/LICENSE（仓库内）
+              licenses/Apache-2.0-libDelhommeau.txt（预编译包内，内容相同）
 
   在本程序中的使用范围
     · external/libDelhommeau/src/*.f90    5 个源文件，共 783 行，未作修改：
                                           Delhommeau_integrals / Green_Rankine /
                                           Green_wave / constants / float64
+                                          （其中 float64.f90 仅 7 行，上游亦无
+                                          文件头；其许可由同目录 LICENSE 覆盖）
     · Solver/Core/M_GREEN_LIB.f90         本项目新增的适配层，不属 lib 代码
     · 调用点                              Solver/Core/GREEN_1.f90、
                                           GREEN_2.f90、INITIALIZE_GREEN.f90
@@ -32,8 +37,9 @@
 
   许可义务
     Apache-2.0 第 4(a) 条要求：分发本程序的目标代码时，须向接收方提供本许可证
-    的副本，并保留版权、专利、商标与归属声明。因此
-    external\libDelhommeau\LICENSE 必须随任何形式的分发一并提供。
+    的副本，并保留版权、专利、商标与归属声明。因此预编译包内附
+    licenses/Apache-2.0-libDelhommeau.txt；源码包内即
+    external/libDelhommeau/LICENSE。
     本次分发未修改 lib 源码，故无需附带变更声明（第 4(b) 条）。
 
   重要：引入本组件不改变本程序的整体许可，见第 2 节。
@@ -42,13 +48,20 @@
 2.  NEMOH / Nemoh_OMP 本体  —— GNU GPL v3 or later
 --------------------------------------------------------------------------------
 
-  NEMOH V1.0    Copyright (C) 2014-2022
-                LHEEA Lab., Ecole Centrale de Nantes (UMR CNRS 6598)
+  NEMOH         Copyright (C) 2022 - LHEEA Lab., Ecole Centrale de Nantes
+                (UMR CNRS 6598)；各文件另有 2014 年起的原始版权与贡献者署名
                 许可：GNU General Public License, version 3 or later
-                许可证副本：本目录 LICENSE.txt
+                许可证副本：LICENSE.txt（GPLv3 全文，674 行）
 
-  Nemoh_OMP     Nemoh_OMP 1.0 ... 1.75 与 core1.01 的修改与新增，
-                在同一 GPLv3 之下分发。
+  Nemoh_OMP     Nemoh_OMP 1.0 … 1.75 与 core1.01/core1.01.1 的修改与新增，
+                在同一 GPLv3 之下分发。新增文件另署
+                Copyright (C) 2026 - Gao Wei。
+
+  修改声明（GPLv3 §5(a)）
+    本程序是 NEMOH 的修改版本，修改自 2026 年 11 月起持续进行。每个被修改的
+    源文件头部都有 "Modified by / Baseline / Series / Changes in this file"
+    四段式声明，写明改了什么；未修改的文件标注 "Status: unmodified"。
+    跨文件的改动清单与日期见 CHANGELOG.md，项目级声明见 README.md。
 
   整体许可结论
     本程序是 NEMOH 的衍生作品，整体按 GNU GPL v3（或更高版本）分发。
@@ -56,32 +69,70 @@
     Corresponding Source —— 即本程序（含全部修改）的完整源码与构建脚本，
     而不是上游原版。
 
-    许可证兼容性是单向的：Apache-2.0 的组件可以进入 GPLv3 工程并整体分发，
-    但不会使本程序整体变为 Apache-2.0 或任何宽松许可。程序中带 GPL 版权头的
-    61 个源文件（27 168 行，占 32 900 行的 82.6%）覆盖网格、Green 核、求解器、
-    QTF、漂移力合成与前后处理，替换其中任何一部分都不改变整体许可。
+    许可证兼容性是单向的：Apache-2.0 与 BSD 的组件可以进入 GPLv3 工程并整体
+    分发，但不会使本程序整体变为宽松许可。程序中带 GPL 版权头的 65 个源文件
+    （27 233 行，占 30 458 行的 89.4%）覆盖网格、Green 核、求解器、QTF、
+    漂移力合成与前后处理，替换其中任何一部分都不改变整体许可。
 
 --------------------------------------------------------------------------------
 3.  其他第三方代码与运行依赖
 --------------------------------------------------------------------------------
 
-  external/linear_interpolation_module.f90
-  external/MBESSEL.f90
-  external/MROMBERG.f90
-      数值方法例程，来源见各文件头注释。随 Nemoh 一同分发，适用第 2 节的
-      整体 GPLv3 条款。
+  3.1  external/linear_interpolation_module.f90  —— BSD（以文件头声明为准）
 
-  编译与运行依赖（不随本目录源码分发，由运行环境提供）：
-      MinGW-w64 / GNU Fortran 运行时   libgfortran、libgomp、libstdc++ 等，
-                                      按 GCC Runtime Library Exception 分发
-      OpenBLAS                         BSD-3-Clause
+    作者        Jacob Williams（fortran-utils 系列中的线性插值模块）
+    许可        文件第 3 行自述 "license: BSD"，未写明 BSD 的具体版本，
+                亦未附许可全文；上游 NEMOH 也是这样收录的
+    我们的改动  仅增加 NEMOH_DOUBLE_PRECISION 精度开关（见文件头
+                "Changes in this file"），作者与许可声明原样保留
+    对下游      再分发源码或目标码时，须保留该文件的作者与许可声明。
+                完整许可文本以作者上游仓库为准 —— 这是本目录中唯一
+                无法就地提供许可证副本的组件，特此声明。
 
-  未收录的第三方代码
+  3.2  external/MBESSEL.f90、external/MROMBERG.f90  —— 无独立许可声明
+
+    内容        Bessel 函数（MBESSEL）与 Romberg 积分（MROMBERG）
+    来源        文件内注明 "From Numath Library By Tuan Dang Trong"，
+                经上游 NEMOH 的 external/ 目录收录；两个文件本身上游
+                就没有版权或许可头，本仓库未添加亦未改动其代码
+    处理        作为 NEMOH 的组成部分，随本程序整体按 GPLv3 分发。
+                其原始出处与作者信息保留在文件内注释中
+
+  3.3  编译与运行依赖（不随源码分发，但预编译包内含运行库本体）
+
+    组件                     许可                        预编译包内文件
+    MinGW-w64 / GNU Fortran  GCC Runtime Library          libgcc_s_seh-1.dll
+    runtime                  Exception（GCC RLE）         libgfortran-5.dll
+                                                          libgomp-1.dll
+                                                          libquadmath-0.dll
+                                                          libwinpthread-1.dll
+    OpenBLAS                 BSD 3-Clause                 openblas.dll
+                             Copyright (c) 2011-2014,
+                             The OpenBLAS Project
+
+    GCC RLE 允许在任意许可的程序中分发这些运行库，不构成对 GPLv3 的额外限制；
+    BSD-3-Clause 要求再分发二进制时复现版权与免责声明，故预编译包内附：
+        licenses/GCC-Runtime-Library-Exception.txt
+        licenses/OpenBLAS-BSD-3-Clause.txt
+    自源码编译的用户由编译器环境提供这些库，无需本目录的文件。
+
+  3.4  未收录的第三方代码
+
     上游 NEMOH 另带一套 CERFACS GMRES 求解器驱动（external/GMRES_CERFACS/，
     cPackgmres.f / zPackgmres.f / blas_rot.f，共 3 626 行）。本程序的 GMRES
     分支已停用（求解阶段直接报错退出），这三个文件从不执行，故未收录。
     该代码的原许可限定个人与非商业用途，与 GPLv3 公开分发不兼容；不收录也避免
     了本目录出现许可冲突。
+
+--------------------------------------------------------------------------------
+4.  预编译包内的许可证副本清单
+--------------------------------------------------------------------------------
+
+    LICENSE.txt                                 GPLv3 全文（本程序整体）
+    licenses/Apache-2.0-libDelhommeau.txt       Apache-2.0（libDelhommeau）
+    licenses/OpenBLAS-BSD-3-Clause.txt          BSD-3-Clause（openblas.dll）
+    licenses/GCC-Runtime-Library-Exception.txt  GCC RLE（MinGW-w64 运行库）
+    licenses/README.txt                         各文件对应的组件与来源
 
 ================================================================================
  本文件是对许可证文本的事实性说明，不构成法律意见。

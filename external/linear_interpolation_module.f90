@@ -11,8 +11,8 @@
 !  variable, then extrapolation is performed using the two nearest points.
 !--------------------------------------------------------------------------------------
 !   Modified by : Gao Wei
-!   Baseline    : NEMOH V1.0 (LHEEA Lab., Ecole Centrale de Nantes, 2022)
-!   Series      : Nemoh_OMP 1.0 ... 1.74, development of 1.75 (2026-11)
+!   Baseline    : NEMOH v3.x upstream master (LHEEA Lab., Ecole Centrale de Nantes, 2022)
+!   Series      : Nemoh_OMP 1.0 ... 1.75, core1.01 (2026-11)
 !
 !   Changes in this file
 !     - wp is real64 when NEMOH_DOUBLE_PRECISION is defined, so the

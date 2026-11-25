@@ -41,9 +41,9 @@ G. Delhommeau, A. Babarit, J. Singh, P. Guével, J.C. Daubisse, R. Kurnia.
 | 健壮性 | 坏输入一律显式失败而非静默出错值；结果 NaN 全矩阵自检；几何拓扑检查 |
 | 内核 | 可选 `libDelhommeau`（Apache-2.0）Green 函数实现，默认仍用原生内核 |
 
-## 本仓库不提供预编译二进制
+## 本仓库不含二进制文件
 
-请自行编译。GPLv3 允许分发二进制，但分发时必须同时提供 Corresponding Source；本仓库只托管源码，因此不涉及该义务。
+源码仓库里没有 exe / dll，请自行编译；GPLv3 允许分发二进制，但分发时必须同时提供 Corresponding Source，本仓库只托管源码，因此天然满足。
 
 本仓库的 `.gitignore` 排除 `*.exe` 与 `*.dll`，二进制不进版本历史。Windows 预编译包以 zip 形式挂在 **Releases** 页：两个 exe、六个 DLL（MinGW-w64 运行库 + OpenBLAS）与一份 `nemoh.conf`，解压即可运行，无需 Fortran 工具链。
 
@@ -102,7 +102,10 @@ The choice of the compiler is left to CMake, but can be overridden by setting th
 cmake -S. -Bbuild -DCMAKE_Fortran_COMPILER=gfortran
 ```
 
-Compilation was tested with GNU's `gfortran` and Intel's `ifort`.
+Upstream reports testing with GNU `gfortran` and Intel `ifort`. This fork is built
+and validated with MinGW-w64 `gfortran` on Windows only (GCC 16.2, `-O3`, OpenMP);
+the `ifort` branch of the CMake files (`-Qopenmp`) is inherited and has not been
+exercised here.
 
 ## Run-time configuration: `nemoh.conf`
 
@@ -373,6 +376,14 @@ The outputs are not compared against stored reference data, so this case is a
 demonstration and a template for your own model rather than a pass/fail test. The
 byte-exact regressions quoted in [`CHANGELOG.md`](CHANGELOG.md) were produced with an
 external harness.
+
+## License
+
+本程序按 **GNU General Public License, version 3 or later** 分发，全文见 [`LICENSE.txt`](LICENSE.txt)。它是 NEMOH 的修改版本，修改声明与日期见本文开头与 [`CHANGELOG.md`](CHANGELOG.md)；每个被修改的源文件头部另有逐文件说明，未修改的文件标注 `Status: unmodified`。
+
+第三方组件与其许可：[`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt) 列了全部条目、在本程序中的使用范围与对应的许可义务。其中 `libDelhommeau`（Apache-2.0）的许可副本在 [`external/libDelhommeau/LICENSE`](external/libDelhommeau/LICENSE)；预编译包另在 `licenses/` 下携带 Apache-2.0、OpenBLAS 的 BSD-3-Clause 与 GCC Runtime Library Exception 三份文本，供只下载二进制的用户一并取得。
+
+对外分发二进制时，按 GPLv3 第 6 条须同时提供 Corresponding Source，即本仓库（含全部修改）的源码与构建脚本。
 
 ## Bugs, improvements and questions
 

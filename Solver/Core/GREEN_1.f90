@@ -23,10 +23,10 @@
 !
 !--------------------------------------------------------------------------------------
 !   Modified by : Gao Wei
-!   Baseline    : NEMOH V1.0 (LHEEA Lab., Ecole Centrale de Nantes, 2022)
+!   Baseline    : NEMOH v3.x upstream master (LHEEA Lab., Ecole Centrale de Nantes, 2022)
 !   Series      : Nemoh_OMP 1.0 ... 1.75, core1.01 (2026-11)
 !
-!   Status: unmodified algorithmically - identical to upstream NEMOH V1.0.
+!   Status: unmodified algorithmically - identical to upstream NEMOH v3.x.
 !   core1.01 adds ONE optional branch at the head of COMPUTE_S0 (the Rankine
 !   part can be delegated to libDelhommeau, NEMOH_GREEN_LIB=A/B).  With the
 !   default setting (native) the routine is the original one, unchanged.
