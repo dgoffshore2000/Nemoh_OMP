@@ -39,7 +39,13 @@
 !       mesh that includes topsides or a deck can be used directly.  Only
 !       the wetted surface is written to mesh/L10.dat and mesh/L12.dat and
 !       every later stage works on that mesh.  A mesh already below z = 0
-!       is left untouched (byte-identical output).
+!       is left untouched (byte-identical output).  Planar panels sitting on
+!       z = 0 (the waterplane lid used for irregular-frequency removal) are
+!       kept untouched and pinned to exactly z = 0, so the downstream
+!       XM(3) < 0 wet / lid split still recognises them as lid panels;
+!       a clip point that lands on an existing z = 0 node (the lid
+!       boundary) reuses that node instead of leaving a duplicate.
+!       Nodes within 1e-6*scale of the plane are snapped to z = 0.
 !--------------------------------------------------------------------------------------
 
 MODULE MMeshPre
@@ -68,7 +74,7 @@ MODULE MMeshPre
   LOGICAL, SAVE :: WL_CLIPPED = .FALSE.
   INTEGER, SAVE :: WL_NPTS_OLD = 0, WL_NPTS_NEW = 0
   INTEGER, SAVE :: WL_NPAN_OLD = 0, WL_NPAN_NEW = 0
-  INTEGER, SAVE :: WL_NPAN_REMOVED = 0, WL_NPAN_CLIPPED = 0
+  INTEGER, SAVE :: WL_NPAN_REMOVED = 0, WL_NPAN_CLIPPED = 0, WL_NPAN_LID = 0
 
 CONTAINS
 
@@ -381,9 +387,20 @@ CONTAINS
 !       Intersection points are shared between neighbouring panels by an
 !       edge key, so the cut line is topologically closed.
 !
-!   A node in the numerical band 0 < z <= 1e-6*scale is snapped to z = 0
+!   A node in the numerical band |z| <= 1e-6*scale is snapped to z = 0
 !   rather than counted as dry, which avoids zero-area slivers on meshes
 !   whose waterline vertices are rounded by the exporter.
+!
+!   Planar panels lying on z = 0 are the waterplane lid of an
+!   irregular-frequency-removal mesh.  They are kept untouched and their
+!   nodes are pinned to exactly z = 0, so the rest of the chain still sees
+!   them as lid panels: the wet / lid split everywhere is XM(3) < 0, and a
+!   lid panel must stay at XM(3) = 0, not drift to a small negative value.
+!   When the hull has a node ring on z = 0 the kept panels already share it
+!   with the lid.  When it does not, an intersection point that coincides
+!   with an existing z = 0 node (the lid boundary) reuses that node instead
+!   of creating a coincident duplicate, so the clipped hull still meets the
+!   lid on shared nodes.
 !
 !   The input file is not touched.  The clipped mesh replaces the arrays in
 !   Mesh, so every consumer in this stage (hydrostatics, body conditions,
@@ -395,14 +412,16 @@ CONTAINS
         SUBROUTINE CLIP_WATERLINE(Mesh)
         TYPE(TMesh), INTENT(INOUT) :: Mesh
         INTEGER :: i, k, m
-        INTEGER :: nnew, nnewp, npan_removed, npan_clipped, ip0
-        INTEGER :: maxnew, ncap, ntab
+        INTEGER :: nnew, nnewp, npan_removed, npan_clipped, npan_lid, ip0
+        INTEGER :: maxnew, ncap, ntab, nz0, ztab, nold
         INTEGER :: pidx(4), npoly, n1
         INTEGER :: pold(8)
         INTEGER(8) :: pkey(8), key8
-        REAL :: vc(3,4), zz(4), pt(3), pxyz(3,8)
-        REAL :: zmax, scale, ztol, t
-        INTEGER, ALLOCATABLE :: map_old(:), Pnew(:,:), Cnew(:), hkey(:), hval(:)
+        REAL :: vc(3,4), zz(4), pt(3), pt2(3), pxyz(3,8)
+        REAL :: zmax, scale, ztol, t, zcell
+        INTEGER, ALLOCATABLE :: map_old(:), Pnew(:,:), Cnew(:), hval(:)
+        INTEGER, ALLOCATABLE :: zval(:)
+        INTEGER(8), ALLOCATABLE :: zkey(:), hkey(:)
         REAL, ALLOCATABLE :: Xnew(:,:)
 
         WL_CLIPPED = .FALSE.
@@ -412,6 +431,7 @@ CONTAINS
         WL_NPAN_NEW = Mesh%Npanels
         WL_NPAN_REMOVED = 0
         WL_NPAN_CLIPPED = 0
+        WL_NPAN_LID = 0
 
         zmax = MAXVAL(Mesh%X(3,1:Mesh%Npoints))
         IF (zmax <= 0.0) RETURN
@@ -438,18 +458,47 @@ CONTAINS
         nnewp = 0
         npan_removed = 0
         npan_clipped = 0
+        npan_lid = 0
+
+        ! Spatial hash of the original nodes lying on the plane z = 0.  A wash
+        ! of the clip that lands on such a node -- typically the boundary of a
+        ! planar z = 0 lid used for irregular-frequency removal, when the hull
+        ! has no node ring there -- reuses that node instead of leaving two
+        ! coincident nodes at the same geometric point.  The cut ring of the
+        ! hull then shares its nodes with the lid, exactly like a conforming
+        ! lid mesh does.
+        zcell = 2.0*ztol
+        nz0 = 0
+        DO i=1,Mesh%Npoints
+          IF (ABS(Mesh%X(3,i)) <= ztol) nz0 = nz0 + 1
+        END DO
+        ztab = 4
+        DO WHILE (ztab < 2*(nz0 + 1))
+          ztab = 2*ztab
+        END DO
+        ALLOCATE(zkey(ztab), zval(ztab))
+        zkey = 0
+        zval = 0
+        DO i=1,Mesh%Npoints
+          IF (ABS(Mesh%X(3,i)) <= ztol) CALL INSERT_PLANE_NODE(i)
+        END DO
 
         DO i=1,Mesh%Npanels
           DO k=1,4
             pidx(k) = Mesh%P(k,i)
             vc(:,k) = Mesh%X(:,pidx(k))
-            IF ((vc(3,k) > 0.0) .AND. (vc(3,k) <= ztol)) vc(3,k) = 0.0
+            ! Anything within the tolerance band is on the plane: a planar
+            ! waterplane lid is what an irregular-frequency mesh carries, and
+            ! a node that rounding put at z = -1e-9 must not turn a lid panel
+            ! into a wet panel (the downstream test is XM(3) < 0).
+            IF (ABS(vc(3,k)) <= ztol) vc(3,k) = 0.0
             zz(k) = vc(3,k)
           END DO
 
           IF (MAXVAL(zz) <= 0.0) THEN
             ! entirely at or below the waterline: keep as it is
             nnewp = nnewp + 1
+            IF (MAXVAL(ABS(zz)) == 0.0) npan_lid = npan_lid + 1
             DO k=1,4
               CALL GET_OLD(pidx(k), n1)
               Pnew(k,nnewp) = n1
@@ -476,7 +525,14 @@ CONTAINS
                 pt = vc(:,k) + t*(vc(:,m) - vc(:,k))
                 pt(3) = 0.0
                 key8 = EDGE_KEY(pidx(k), pidx(m), Mesh%Npoints)
-                CALL ADD_VERTEX(0, key8, pt)
+                CALL FIND_PLANE_NODE(pt(1), pt(2), nold)
+                IF (nold > 0) THEN
+                  pt2 = Mesh%X(:,nold)
+                  pt2(3) = 0.0
+                  CALL ADD_VERTEX(nold, 0_8, pt2)
+                ELSE
+                  CALL ADD_VERTEX(0, key8, pt)
+                END IF
               END IF
             END IF
           END DO
@@ -539,9 +595,61 @@ CONTAINS
         WL_NPAN_NEW = nnewp
         WL_NPAN_REMOVED = npan_removed
         WL_NPAN_CLIPPED = npan_clipped
-        DEALLOCATE(map_old, Xnew, Pnew, Cnew, hkey, hval)
+        WL_NPAN_LID = npan_lid
+        DEALLOCATE(map_old, Xnew, Pnew, Cnew, hkey, hval, zkey, zval)
 
         CONTAINS
+
+        INTEGER(8) FUNCTION XY_KEY(IX, IY)
+          INTEGER(8), INTENT(IN) :: IX, IY
+          XY_KEY = IEOR(IEOR(IX*73856093_8, IY*19349663_8), 1234567_8) + 1_8
+        END FUNCTION XY_KEY
+
+        SUBROUTINE INSERT_PLANE_NODE(old)
+          INTEGER, INTENT(IN) :: old
+          INTEGER(8) :: kx, ky, kk
+          INTEGER :: s
+          kx = INT(FLOOR(REAL(Mesh%X(1,old)/zcell, 8), 8), 8)
+          ky = INT(FLOOR(REAL(Mesh%X(2,old)/zcell, 8), 8), 8)
+          kk = XY_KEY(kx, ky)
+          s = INT(IAND(kk, INT(ztab-1,8))) + 1
+          DO
+            IF (zval(s) == 0) THEN
+              zkey(s) = kk
+              zval(s) = old
+              EXIT
+            END IF
+            s = MOD(s, ztab) + 1
+          END DO
+        END SUBROUTINE INSERT_PLANE_NODE
+
+        SUBROUTINE FIND_PLANE_NODE(px, py, old)
+          REAL, INTENT(IN) :: px, py
+          INTEGER, INTENT(OUT) :: old
+          INTEGER :: s, j, dx, dy
+          INTEGER(8) :: kk, kx0, ky0
+          old = 0
+          kx0 = INT(FLOOR(REAL(px/zcell, 8), 8), 8)
+          ky0 = INT(FLOOR(REAL(py/zcell, 8), 8), 8)
+          DO dx=-1,1
+            DO dy=-1,1
+              kk = XY_KEY(kx0 + INT(dx,8), ky0 + INT(dy,8))
+              s = INT(IAND(kk, INT(ztab-1,8))) + 1
+              DO
+                IF (zval(s) == 0) EXIT
+                IF (zkey(s) == kk) THEN
+                  j = zval(s)
+                  IF ((ABS(Mesh%X(1,j)-px) <= ztol) .AND. &
+                      (ABS(Mesh%X(2,j)-py) <= ztol)) THEN
+                    old = j
+                    RETURN
+                  END IF
+                END IF
+                s = MOD(s, ztab) + 1
+              END DO
+            END DO
+          END DO
+        END SUBROUTINE FIND_PLANE_NODE
 
         SUBROUTINE ADD_VERTEX(oid, key, ptin)
           INTEGER, INTENT(IN) :: oid
@@ -564,7 +672,7 @@ CONTAINS
           IF (map_old(old) == 0) THEN
             nnew = nnew + 1
             Xnew(:,nnew) = Mesh%X(:,old)
-            IF (Xnew(3,nnew) > 0.0) Xnew(3,nnew) = 0.0
+            IF (ABS(Xnew(3,nnew)) <= ztol) Xnew(3,nnew) = 0.0
             map_old(old) = nnew
           END IF
           idx = map_old(old)
@@ -641,7 +749,12 @@ CONTAINS
     WRITE(msg,'(A,I0,A,I0,A,I0,A,I0,A)') 'panels ', WL_NPAN_OLD, ' -> ', WL_NPAN_NEW, &
          '  (', WL_NPAN_REMOVED, ' above removed, ', WL_NPAN_CLIPPED, ' cut at z = 0)'
     CALL REPORT_ITEM(TRIM(msg))
-    CALL REPORT_ITEM('only the wetted surface is written to mesh/L10.dat and mesh/L12.dat')
+    IF (WL_NPAN_LID > 0) THEN
+      WRITE(msg,'(A,I0)') 'waterplane panels at z = 0 kept: ', WL_NPAN_LID
+      CALL REPORT_ITEM(TRIM(msg))
+      CALL REPORT_ITEM('(z = 0 lid, e.g. for irregular-frequency removal)')
+    END IF
+    CALL REPORT_ITEM('only the surface at or below z = 0 goes to mesh/L10.dat, L12.dat')
     CALL REPORT_ITEM('the input mesh file itself is not modified')
   END SUBROUTINE REPORT_WATERLINE_CLIP
 !       ---

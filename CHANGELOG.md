@@ -23,7 +23,7 @@
 | **1.75** | 2026-11-19 | 1.74 | **"结果从哪里取、以谁为参考"**：弧长参数化转正 + `Hydrostatic = 2`（只算静水力）+ 组合输出 `Near-field = 2`（`results/Drift_Force_unified.tec`：水平取远场、垂向取近场）+ 一阶相位参考 `phase refer 0/1`（原点 / 重心），另有水线直接解一轮"已实现已回退"的归因记录 |
 | **core1.01** | 2026-11-25 | 1.75 | **Green 函数内核可切换（测试版）**：把 Apache-2.0 的 `libDelhommeau` 接进 1.75 树（`Solver/Core/M_GREEN_LIB.f90` + `external/libDelhommeau/`），运行时 `NEMOH_GREEN_LIB` 选内核，默认 **native**、`A` = Rankine+APD 表+渐近支 换 lib。默认路径 **351 文件基线与 1.75 逐字节一致** |
 | **core1.01.1** | 2026-11-25 | core1.01 | **合规补充**：启动横幅加 GPLv3 声明（无担保 / 可再分发 / 须附 Corresponding Source）与 `libDelhommeau` 的 Apache-2.0 归属；新增 `THIRD_PARTY_NOTICES.txt`。**数值路径零改动**，结果与 core1.01 逐字节相同（仅日志文本不同） |
-| **core1.01.2** | 2026-12-18 | core1.01.1 | **网格水线预处理**：`preProc` 读入网格后按 z = 0 自动裁剪，水面以上的面板不参与计算，跨水线的面板切成 z ≤ 0 的四边形 / 三角形，只把湿表面写入 `mesh/L10.dat`、`L12.dat`。网格本来就在水下时**输出与上一版逐字节相同**（698 个结果文件回归） |
+| **core1.01.2** | 2026-12-18 | core1.01.1 | **网格水线预处理**：`preProc` 读入网格后按 z = 0 自动裁剪，水面以上的面板不参与计算，跨水线的面板切成 z ≤ 0 的四边形 / 三角形，只把 z ≤ 0 的表面写入 `mesh/L10.dat`、`L12.dat`；z = 0 平面面板（去除不规则频率用的 lid）原样保留、节点钉在 z = 0，交点与已有 z = 0 节点重合时复用它（湿表面与 lid 共节点）。网格本来就在水下时**输出与上一版逐字节相同**（698 个结果文件回归） |
 
 ## 各版本内容提要（1.0 → core1.01）
 
@@ -136,7 +136,9 @@
 原先程序要求网格只含水面以下的湿表面面板。现在网格可以直接带干舷、甲板等水面以上部分：
 `preProc` 读入后按 z = 0 自动裁剪，删掉水面以上的面板、把跨水线的面板切成 z ≤ 0 的四边形或三角形，
 只把裁剪后的湿表面写入 `mesh/L10.dat`、`mesh/L12.dat`，静水力、面元条件、solver、QTF、postProc
-全部用这一份网格。输入网格文件本身不被修改。若网格所有节点都在 z ≤ 0，裁剪函数立即返回，
+全部用这一份网格。**去除不规则频率用的 z = 0 平面面板（lid）照常保留**：节点钉在 z = 0，下游按
+`XM(3) < 0` 判湿表面、`≥ 0` 判 lid 的规则不变；水线交点与已有 z = 0 节点重合时复用该节点，
+湿表面与 lid 共节点。输入网格文件本身不被修改。若网格所有节点都在 z ≤ 0，裁剪函数立即返回，
 输出与 core1.01.1 逐字节相同。
 
 ## 1. 改动
@@ -145,7 +147,7 @@
 
 | 文件 | 变动 | 内容 |
 |---|---|---|
-| `preProcessor/Mesh.f90` | 新增约 330 行 | `COMPUTE_MESH_GEOMETRY`（从 `ReadTMesh` 抽出的面积 / 形心 / 法向计算）、`CLIP_WATERLINE`（Sutherland–Hodgman 裁剪 + 节点映射 + 交点共享去重）、`REPORT_WATERLINE_CLIP`（摘要） |
+| `preProcessor/Mesh.f90` | 新增约 460 行 | `COMPUTE_MESH_GEOMETRY`（从 `ReadTMesh` 抽出的面积 / 形心 / 法向计算）、`CLIP_WATERLINE`（Sutherland–Hodgman 裁剪 + 节点映射 + 交点共享去重 + z = 0 平面节点空间哈希 `INSERT_PLANE_NODE` / `FIND_PLANE_NODE`）、`REPORT_WATERLINE_CLIP`（摘要） |
 | `preProcessor/Main.f90` | 3 行 | `RUN_PRE` 第 2 节末尾调用 `REPORT_WATERLINE_CLIP()` |
 | `Common/MReport.f90` | 3 行 | 版本串 `core1.01.1` → `core1.01.2`，启动横幅加功能说明 |
 | `README.md` | 中英各 4 处 | 简介、GPLv3 §5(a) 修改声明、改动表新增「网格」一行、`Nemoh.cal` 布局说明补网格裁剪说明 |
@@ -160,13 +162,25 @@
   5 边形拆成四边形 + 三角形（三角形扇），符合 `Face` 只取 4 个节点的下游约定。
 - 相邻面板在水线上的交点按边键（`MIN(A,B)*(NP+1)+MAX(A,B)`）哈希去重，
   共享同一个新节点号，裁切线处拓扑闭合、不留缝隙。
-- z 落在 `(0, 1e-6·scale]` 数值带内的节点吸到 0，避免浮点噪声生成零厚度条带；
-  `scale = max(1, max|X|)`。
-- 裁剪后面积 < 1e-7 的退化薄片丢弃。
+- **z = 0 平面面板（不规则频率去除用的 lid）**：4 个顶点都在 z = 0（含吸零后）的面板
+  原样保留，节点、面板号不变，节点钉在 z = 0。下游面元条件与近场积分以 `XM(3) < 0`
+  判湿表面，`coque` 以面板最小 z < 0 判湿面板，`hydre` 的 `ZMN ≤ 0` 分支处理跨 / 贴
+  水线面板；lid 面板必须保持 `XM(3) = ZMN = 0`，不能漂到负值，否则会被当成湿面板
+  参与积分。摘要单独打印保留的 lid 面板数。
+- **已有 z = 0 节点的复用**：裁剪前把网格中 `|z| ≤ 1e-6·scale` 的原节点插入空间哈希
+  （格宽 `2·ztol`，查找 3×3 邻格），跨水线交点若与其中某节点 x、y 都相差 ≤ `ztol`，
+  就复用该原节点号（`ADD_VERTEX(nold, …)`）而不是新建重合节点。典型情形是带平面 lid
+  的网格船体上**没有** z = 0 节点环：裁剪出的湿表面顶边与 lid 边界共节点、拓扑闭合，
+  输出与显式共形 lid 网格逐字节相同。
+- 吸零带由 core1.01.2 初版的 `(0, 1e-6·scale]` 扩为 `|z| ≤ 1e-6·scale`，且裁剪时把
+  z ∈ [−ztol, 0] 的原节点也钉到 0：lid 节点因导出舍入略低于 0（如 −1e-9）时不会让
+  lid 面板变成 `XM(3) < 0` 的湿面板，也避免浮点噪声生成零厚度条带（`scale = max(1, max|X|)`）；
+  全在 z ≤ 0 的网格提前返回，不进入这一步。裁剪后面积 < 1e-7 的退化薄片丢弃。
 - 若裁剪后一个面板都不剩（网格全在水面以上），打印两行明确的 ERROR 并 `ERROR STOP 1`。
 
 裁剪后重算 `Mesh` 的 `X` / `P` / `cPanel` / `N` / `XM` / `A` 与 `LastPanel`，
-再调用 `COMPUTE_MESH_GEOMETRY`；随后 `ReadTMesh` 的导出段把湿表面写进 `mesh/L10.dat`、`mesh/L12.dat`。
+再调用 `COMPUTE_MESH_GEOMETRY`；随后 `ReadTMesh` 的导出段把 z ≤ 0 的表面（含保留的 z = 0 lid）
+写进 `mesh/L10.dat`、`mesh/L12.dat`。
 裁剪只在 `preProc` 做一次，后续任何程序读到的都是裁剪后的网格（含静水力 `RUN_HYDROSTATIC` 的 `ReadTMesh`）。
 
 ### 1.3 控制台摘要
@@ -177,7 +191,19 @@
    [info]  mesh extends above z = 0: clipped at the waterline
            nodes  64 -> 42
            panels 62 -> 36  (26 above removed, 10 cut at z = 0)
-           only the wetted surface is written to mesh/L10.dat and mesh/L12.dat
+           only the surface at or below z = 0 goes to mesh/L10.dat, L12.dat
+           the input mesh file itself is not modified
+```
+
+若网格带 z = 0 平面面板（lid），多两行保留数量：
+
+```
+   [info]  mesh extends above z = 0: clipped at the waterline
+           nodes  76 -> 44
+           panels 68 -> 42  (26 above removed, 10 cut at z = 0)
+           waterplane panels at z = 0 kept: 6
+           (z = 0 lid, e.g. for irregular-frequency removal)
+           only the surface at or below z = 0 goes to mesh/L10.dat, L12.dat
            the input mesh file itself is not modified
 ```
 
@@ -192,13 +218,20 @@
 | 斜切箱体 | 箱体剪切 z → z + 0.35 x，水线斜切面板 | 64 → 46 节点、62 → 42 面板（24 删除，14 切开）；EXIT = 0，全部输出无 NaN；独立 Python 双精度重算面积 12.2379240 vs Fortran 12.2379244（相对 1.0E−07）、排水 4.0 m³；多边形分类 keep4 24 / drop 24 / clip4 6 / clip5 4 / clip3 4，三类裁剪多边形均覆盖 |
 | ISYM = 1 半体 | y ∈ [0, 1] 半箱体 z ∈ [−1, 1]；与显式湿表面半体（18 面板）对比 | 40 → 26 节点、31 → 18 面板（13 删除，5 切开）；`Forces.dat`、`CA/CM/Fe.dat`、`RAO.dat`、`Farfield_Force.tec`、`Drift_Force_unified.tec` 与显式半体逐字节相同；排水 4.0 m³（含 2 倍对称） |
 | 全在水上 | 网格顶点全部 z > 0 | EXIT = 1，`ERROR: the mesh has no panel at or below the waterline z = 0.` 并 `ERROR STOP 1` |
+| 带 z = 0 lid（共形，有 z = 0 节点环） | 箱体 z ∈ [−1, 1] 加 z = 0 平面 lid，ISYM = 0，76 节点 / 78 面板；对照同尺寸显式湿表面 + lid 网格（44 节点 / 42 面板） | 裁剪为 44 节点 / 42 面板（36 删除、0 切开），保留 6 个 z = 0 lid 面板；全链 85 个共有文件除 `Nemoh.cal` 与 `Summary.dat`（名称 / 计数）外逐字节相同；排水 4.0 m³、水线面 4.0 m²、浮心 `(0, 0, −0.500)` |
+| 带 z = 0 lid（非共形，无 z = 0 节点环） | 同上箱体但 z 层去掉 0.0（−1, −0.6, −0.2, 0.2, 0.6, 1）再加 z = 0 lid，76 节点 / 68 面板；对照共形显式 lid 网格 | 76 → 44 节点、68 → 42 面板（26 删除、10 切开），保留 6 个 lid 面板；10 个跨水线交点全部复用 lid 边界原节点，`mesh/L10.dat`、`L12.dat` 与共形参考逐字节相同（44 / 42，无重合节点），全链 85 个共有文件除名称 / 计数外逐字节相同 |
+| 带 z = 0 lid（ISYM = 1 半体） | 半箱体 y ∈ [0, 1]、z ∈ [−1, 1] 加 lid，48 节点 / 39 面板；对照显式半体 + lid（28 节点 / 21 面板） | 48 → 28 节点、39 → 21 面板（18 删除、0 切开），保留 3 个 lid 面板；全链共有文件逐字节相同（`lid_sym.dat` 为两份输入本身）；排水 4.0 m³（含对称 2 倍）、水线面 4.0 m² |
 
 ## 3. 限制与说明
 
 - 输入面板只支持四边形（Nemoh 网格文件约定）；裁剪产生的三角形以重复首节点表示。
 - 跨水线的一个四边形可能变成两个子面板（5 边形情况）；节点只增不减地建新编号，
   原节点号经 `map_old` 映射，保留了原始节点顺序。
-- 吸零带 `(0, 1e-6·scale]`：贴水线 1e-6 量级的节点视为在 z = 0，属于数值容差处理。
+- z = 0 的平面面板（lid）原样保留在网格里，不参与裁剪也不删除——下游靠 `XM(3) < 0` /
+  面板最小 z < 0 把它排除在湿表面积分之外；它们仍计入 `Mesh%Npanels` 与
+  `mesh/L10.dat` / `L12.dat`，与 core1.01.1 对 lid 网格的处理一致。
+- 吸零带 `|z| ≤ 1e-6·scale`：贴水线 1e-6 量级的节点视为在 z = 0，属于数值容差处理；
+  仅在触发裁剪（存在 z > 0 节点）时生效。
 - 版本串：`SW_TITLE` → `Nemoh_OMP_core1.01.2`；文件头 `Series` 行仍为 `core1.01 (2026-11)`，本轮未逐文件改。
 - 预编译包（Release 附件）与 `WARP/bin` 部署件须用新源码重编后替换。
 
