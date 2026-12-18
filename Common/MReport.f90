@@ -61,6 +61,10 @@
 !       terminal-interactive program to announce this, and a recipient of the
 !       executable has the right to know where the source is.  Text only; no
 !       numeric path is touched.
+!
+!     core1.01.2
+!     - Version string follows the release that adds the waterline clip
+!       (preProcessor/Mesh.f90); the banner names the feature.  Text only.
 !--------------------------------------------------------------------------------------
 
 MODULE M_REPORT
@@ -78,7 +82,7 @@ MODULE M_REPORT
   ! Identity printed once per process.  Everything that names the software reads
   ! these two strings, so the merged executable and the three separate ones
   ! cannot drift apart.
-  CHARACTER(LEN=*), PARAMETER :: SW_TITLE  = 'NEMOH / Nemoh_OMP_core1.01.1'
+  CHARACTER(LEN=*), PARAMETER :: SW_TITLE  = 'NEMOH / Nemoh_OMP_core1.01.2'
   CHARACTER(LEN=*), PARAMETER :: SW_ORIGIN = &
        'NEMOH V1.0, LHEEA Lab., Ecole Centrale de Nantes'
 
@@ -176,7 +180,7 @@ CONTAINS
     CALL REPORT_KV('origin', SW_ORIGIN)
     CALL REPORT_ITEM('(2014-2022), released under the GNU GPL v3.')
     CALL REPORT_ITEM('Extended and maintained as Nemoh_OMP 1.0 ... 1.75.')
-    CALL REPORT_ITEM('core1.01.1: optional libDelhommeau Green kernels')
+    CALL REPORT_ITEM('core1.01.2: waterline mesh clip, optional libDelhommeau Green kernels')
     !  Licence rows.  GPLv3 asks a program with terminal interaction to announce
     !  the licence, the absence of warranty and the freedom to redistribute; it
     !  also gives anyone who receives the executable the right to the

@@ -36,6 +36,8 @@
 !     - The effective configuration is echoed at start-up.
 !     - Outputs of a previous run are removed first: a stale
 !       results/index.dat made postProc fail with "End of file".
+!     - Waterline clip summary printed in section 2 when the mesh had to
+!       be cut at z = 0 (the cut itself is done in MMeshPre::ReadTMesh).
 !--------------------------------------------------------------------------------------
 
     SUBROUTINE RUN_PRE
@@ -411,6 +413,7 @@
     CALL REPORT_KV('bodies', TRIM(msg))
     CALL CHECK_NORMALS(Mesh)
     CALL CHECK_GEOMETRY(Mesh)
+    CALL REPORT_WATERLINE_CLIP()
 !
 !   --- Generate force integration file ----------------------------------------------------------------------------------------
 !

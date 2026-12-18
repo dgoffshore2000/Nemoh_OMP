@@ -12,7 +12,7 @@
 
 ### 简介
 
-Nemoh_OMP 是 [NEMOH](https://gitlab.com/lheea/Nemoh) 的第三方维护分支（unofficial fork）。NEMOH 是基于边界元法（BEM）的频域水动力求解器，计算浮体的一阶波浪载荷（附加质量、辐射阻尼、绕射力）与二阶 QTF。本分支在原版之上加入 OpenMP 并行、求解器与内存优化、输入格式简化、近场/远场二阶漂移力、QTF 全链单进程，以及可切换的 Green 函数内核。改动只涉及新增功能与性能，**既有输入的结果保持不变**——每次升级都以逐字节回归为验收线，见 [`CHANGELOG.md`](CHANGELOG.md)。
+Nemoh_OMP 是 [NEMOH](https://gitlab.com/lheea/Nemoh) 的第三方维护分支（unofficial fork）。NEMOH 是基于边界元法（BEM）的频域水动力求解器，计算浮体的一阶波浪载荷（附加质量、辐射阻尼、绕射力）与二阶 QTF。本分支在原版之上加入 OpenMP 并行、求解器与内存优化、输入格式简化、网格水线自动裁剪（水线以上部分不参与计算）、近场/远场二阶漂移力、QTF 全链单进程，以及可切换的 Green 函数内核。改动只涉及新增功能与性能，**既有输入的结果保持不变**——每次升级都以逐字节回归为验收线，见 [`CHANGELOG.md`](CHANGELOG.md)。
 
 > ### 非官方分支声明
 >
@@ -22,7 +22,7 @@ Nemoh_OMP 是 [NEMOH](https://gitlab.com/lheea/Nemoh) 的第三方维护分支�
 
 > ### 依据 GNU GPL v3 第 5(a) 条的修改声明
 >
-> 本作品已由第三方修改。上游基线为 NEMOH v3 系列（<https://gitlab.com/lheea/Nemoh>）。修改自 2026 年 11 月起持续进行，内容包括：BEM 主链 OpenMP 并行化（含 QTF 三阶段）、线性求解器替换（Gauss-Jordan 全逆改为 LU 分解 + 多右端回代）、`nemoh.conf` 统一配置与日志、`Nemoh.cal` 简化输入格式、二阶平均漂移力（近场 Pinkster 压力积分 + 远场 Kochin 动量法）、QTF 单进程链路、差频 QTF 虚部改 AQWA/WAMIT 约定、健壮性加固（坏输入显式失败、NaN 自检、拓扑检查），以及可选的 `libDelhommeau` Green 函数内核（Apache-2.0，见 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)）。
+> 本作品已由第三方修改。上游基线为 NEMOH v3 系列（<https://gitlab.com/lheea/Nemoh>）。修改自 2026 年 11 月起持续进行，内容包括：BEM 主链 OpenMP 并行化（含 QTF 三阶段）、线性求解器替换（Gauss-Jordan 全逆改为 LU 分解 + 多右端回代）、`nemoh.conf` 统一配置与日志、`Nemoh.cal` 简化输入格式、二阶平均漂移力（近场 Pinkster 压力积分 + 远场 Kochin 动量法）、QTF 单进程链路、差频 QTF 虚部改 AQWA/WAMIT 约定、网格水线自动裁剪（`preProcessor/Mesh.f90`）、健壮性加固（坏输入显式失败、NaN 自检、拓扑检查），以及可选的 `libDelhommeau` Green 函数内核（Apache-2.0，见 [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)）。
 >
 > 每次修改的日期与范围逐条记录在 [`CHANGELOG.md`](CHANGELOG.md)；每个被修改的源文件头部另有 `Modified by` 与 `Changes in this file` 说明。
 
@@ -50,6 +50,7 @@ G. Delhommeau, A. Babarit, J. Singh, P. Guével, J.C. Daubisse, R. Kurnia.
 | 配置 | 一个 `nemoh.conf` 管全链（pre / solver / post / QTF），查找顺序 `$NEMOH_CONF` → 算例目录 → exe 目录；优先级 内置 < `input_solver.txt` < 环境变量 < `nemoh.conf` | `Common/MConfig.f90` | 启动横幅打印实际生效的配置文件与线程数 |
 | 日志 | 统一控制台版式：横幅、编号小节、对齐的 key = value、pip 式进度条；警告计数并落盘 | `Common/MReport.f90`、`Common/MLog.f90`、`Common/Logfile.f90` | 纯 ASCII（GBK 控制台），`progress = plain\|bar\|off` |
 | 输入 | `Nemoh.cal` 支持简化布局：点/面数自动统计、DOF 掩码、静水力开关；经典布局仍兼容 | `Common/MNemohCal.f90`、`preProcessor/Main.f90`、`preProcessor/BodyConditions.f90` | 上游算例不改一行即可运行（现仓库只留 `testMPV`） |
+| 网格 | `preProc` 读入网格后在 z = 0 自动裁剪：水面以上的面板删除，跨水线的面板切成 z ≤ 0 的四边形 / 三角形，只把湿表面写入 `mesh/L10.dat`、`L12.dat`，后续各阶段都用这份网格；输入网格文件不改，全在水下的网格零改动 | `preProcessor/Mesh.f90`（`CLIP_WATERLINE`、`COMPUTE_MESH_GEOMETRY`）、`preProcessor/Main.f90` | 无 z > 0 节点时 698 个结果文件与上一版逐字节一致；整箱体裁剪后与显式湿表面网格逐字节相同（62 → 36 面板，排水 4.0 m³）；斜切箱体、ISYM=1 半体同样一致 |
 | 二阶漂移力 | 近场 Pinkster 压力积分（可逐体）、远场 Kochin 动量法；`n_z = 0` 使水平分量严格用远场；`Near-field = 2` 另写组合文件 `Drift_Force_unified.tec` | `postProcessor/MPP_NearField.f90`、`MPP_FarField.f90`、`MPP_DriftCombine.f90`、`QTF/Solver/MQSolverPreparation.f90` | 远场 Fx/Fy 与 AQWA 相关系数 1.000、MAE 0.14 / 0.10（分母取联合峰值）；组合输出与离线重算逐点 max\|Δ\| = 0 |
 | QTF | `QTFall` 单进程跑 preProc → solver → postProc；差频虚部改为 AQWA/WAMIT 约定；新增 Pinkster 解析项，`Contrib` 1/2/3/4 分别对应 DUOK / +Pinkster(仅差频) / +HASBO / 全量（才需自由面网格）；超出的一阶表上限的和频半支置零 | `QTF/All/Main.f90`、`QTF/Solver/MQSolverPinkster.f90`、`MQSolverAsymp.f90`、`QTF/PreProcessor/MInfluenceMatrix.f90` | 相对 1.75 的 689 个输出文件逐字节一致（含 5 张 QTF 表） |
 | 相位参考 | `phase refer 0\|1` 选原点或 COG，`φ_cog = φ_org + k[(x_G − X_eff)cosβ + (y_G − Y_eff)sinβ]`，只在写文件那一刻平移 | `Common/MNemohCal.f90`、`postProcessor/MPP_Compute_RAOs.f90`、`postProcessor/Main.f90` | 默认 0 时输出与旧版逐字节相同 |
@@ -149,6 +150,8 @@ log             = console    ! console | file（追加到 logfile.txt）
 ### `Nemoh.cal`：两种布局
 
 两种布局都接受，`preProc`/`solver`/`postProc`/QTF 逐行自动判断用的是哪一种。既有模型不改一行照常运行。
+
+**网格可以包含水面以上的部分。** 带干舷或甲板的网格直接用即可：`preProc` 读入后按 z = 0 裁剪，删掉水面以上的面板、把跨水线的面板切成 z ≤ 0 的四边形或三角形，再计算面积、形心、法向与静水力。写出的 `mesh/L10.dat`、`mesh/L12.dat` 只含湿表面，solver、QTF、postProc 都用这份网格；输入网格文件本身不被修改。网格已全在 z ≤ 0 时跳过裁剪（输出与旧版逐字节相同）；若所有面板都在水面以上，`preProc` 报错退出。
 
 #### 简化布局（推荐）
 
@@ -313,7 +316,7 @@ cd TestCases/testMPV
 
 ### Overview
 
-Nemoh_OMP is an unofficial fork of [NEMOH](https://gitlab.com/lheea/Nemoh). NEMOH is a frequency-domain boundary-element (BEM) hydrodynamic solver: it computes first-order wave loads (added mass, radiation damping, diffraction force) and second-order QTFs of floating bodies. On top of the original this fork adds OpenMP parallelisation, solver and memory optimisations, a simplified input format, near-field and far-field second-order drift forces, a single-process QTF chain, and a switchable Green-function kernel. The changes add features and performance only — **results for an existing input are unchanged**, and every release is accepted against a byte-identical regression line (see [`CHANGELOG.md`](CHANGELOG.md)).
+Nemoh_OMP is an unofficial fork of [NEMOH](https://gitlab.com/lheea/Nemoh). NEMOH is a frequency-domain boundary-element (BEM) hydrodynamic solver: it computes first-order wave loads (added mass, radiation damping, diffraction force) and second-order QTFs of floating bodies. On top of the original this fork adds OpenMP parallelisation, solver and memory optimisations, a simplified input format, waterline preprocessing of the mesh (the part above the waterline does not take part in the calculation), near-field and far-field second-order drift forces, a single-process QTF chain, and a switchable Green-function kernel. The changes add features and performance only — **results for an existing input are unchanged**, and every release is accepted against a byte-identical regression line (see [`CHANGELOG.md`](CHANGELOG.md)).
 
 > ### Unofficial fork notice
 >
@@ -323,7 +326,7 @@ Nemoh_OMP is an unofficial fork of [NEMOH](https://gitlab.com/lheea/Nemoh). NEMO
 
 > ### Modification notice under GNU GPL v3, section 5(a)
 >
-> This work has been modified by a third party. The upstream baseline is the NEMOH v3 series (<https://gitlab.com/lheea/Nemoh>). Modifications have been made continuously since November 2026 and comprise: OpenMP parallelisation of the BEM chain (including the three QTF stages), replacement of the linear solver (Gauss-Jordan full inverse replaced by LU factorisation with multiple right-hand sides), a single `nemoh.conf` for configuration and logging, a simplified `Nemoh.cal` input format, second-order mean drift forces (near-field Pinkster pressure integration plus far-field Kochin momentum method), a single-process QTF chain, the AQWA/WAMIT sign convention for the imaginary part of the difference-frequency QTF, robustness hardening (bad input fails loudly instead of silently producing wrong values, NaN self-check on whole matrices, topological mesh checks), and an optional `libDelhommeau` Green-function kernel (Apache-2.0, see [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)).
+> This work has been modified by a third party. The upstream baseline is the NEMOH v3 series (<https://gitlab.com/lheea/Nemoh>). Modifications have been made continuously since November 2026 and comprise: OpenMP parallelisation of the BEM chain (including the three QTF stages), replacement of the linear solver (Gauss-Jordan full inverse replaced by LU factorisation with multiple right-hand sides), a single `nemoh.conf` for configuration and logging, a simplified `Nemoh.cal` input format, second-order mean drift forces (near-field Pinkster pressure integration plus far-field Kochin momentum method), a single-process QTF chain, the AQWA/WAMIT sign convention for the imaginary part of the difference-frequency QTF, waterline clipping of the mesh (`preProcessor/Mesh.f90`), robustness hardening (bad input fails loudly instead of silently producing wrong values, NaN self-check on whole matrices, topological mesh checks), and an optional `libDelhommeau` Green-function kernel (Apache-2.0, see [`THIRD_PARTY_NOTICES.txt`](THIRD_PARTY_NOTICES.txt)).
 >
 > Dates and scope of each change are recorded item by item in [`CHANGELOG.md`](CHANGELOG.md); every modified source file also carries a `Modified by` and `Changes in this file` block in its header.
 
@@ -351,6 +354,7 @@ The table below is the itemised list of changes, with the evidence for each. **E
 | Configuration | One `nemoh.conf` drives the whole chain (pre / solver / post / QTF), looked up as `$NEMOH_CONF` → case directory → exe directory; precedence built-in < `input_solver.txt` < environment < `nemoh.conf` | `Common/MConfig.f90` | The start-up banner prints the file actually used and the thread count |
 | Logging | One console layout throughout: banner, numbered sections, aligned `key = value`, pip-style progress bar; warnings are counted and written to disk | `Common/MReport.f90`, `Common/MLog.f90`, `Common/Logfile.f90` | Pure ASCII (GBK console), `progress = plain\|bar\|off` |
 | Input | `Nemoh.cal` accepts a simplified layout: point/panel counts counted from the mesh, DOF masks, hydrostatic switch; the classic layout still works | `Common/MNemohCal.f90`, `preProcessor/Main.f90`, `preProcessor/BodyConditions.f90` | Upstream cases run without editing a line (only `testMPV` is kept in this repository) |
+| Waterline mesh | `preProc` clips the mesh at z = 0 as soon as it is read: panels above the waterline are removed, panels crossing it are cut into quads or triangles at z ≤ 0, and only the wetted surface is written to `mesh/L10.dat` and `mesh/L12.dat`, which every later stage uses; the input mesh file is not changed, and a mesh already below the waterline is untouched | `preProcessor/Mesh.f90` (`CLIP_WATERLINE`, `COMPUTE_MESH_GEOMETRY`), `preProcessor/Main.f90` | With no node above z = 0: 698 result files byte-identical to the previous release; a full box clipped matches the explicit wetted-surface mesh byte for byte (62 → 36 panels, displacement 4.0 m³); sheared box and ISYM=1 half body agree as well |
 | Second-order drift | Near-field Pinkster pressure integration (per body) and far-field Kochin momentum method; `n_z = 0` makes the horizontal components strictly far-field; `Near-field = 2` also writes the combined `Drift_Force_unified.tec` | `postProcessor/MPP_NearField.f90`, `MPP_FarField.f90`, `MPP_DriftCombine.f90`, `QTF/Solver/MQSolverPreparation.f90` | Far-field Fx/Fy vs AQWA: correlation 1.000, MAE 0.14 / 0.10 (normalised by the joint peak); combined output vs offline recomputation: point-by-point max\|Δ\| = 0 |
 | QTF | `QTFall` runs preProc → solver → postProc in one process; the difference-frequency imaginary part follows the AQWA/WAMIT convention; a Pinkster analytic term was added, with `Contrib` 1/2/3/4 selecting DUOK / +Pinkster (difference frequency only) / +HASBO / full (the last needs a free-surface mesh); the sum-frequency half branch is zeroed where it exceeds the first-order table limit | `QTF/All/Main.f90`, `QTF/Solver/MQSolverPinkster.f90`, `MQSolverAsymp.f90`, `QTF/PreProcessor/MInfluenceMatrix.f90` | 689 output files byte-identical to 1.75 (including the five QTF tables) |
 | Phase reference | `phase refer 0\|1` selects the origin or the COG, `φ_cog = φ_org + k[(x_G − X_eff)cosβ + (y_G − Y_eff)sinβ]`, applied only at the moment the file is written | `Common/MNemohCal.f90`, `postProcessor/MPP_Compute_RAOs.f90`, `postProcessor/Main.f90` | With the default `0` the output is byte-identical to the previous release |
@@ -450,6 +454,8 @@ The kernel switch is a runtime choice, not a build option, so a single binary ca
 ### `Nemoh.cal`: the two layouts
 
 Two layouts are accepted, and `preProc`/`solver`/`postProc`/QTF auto-detect which one a file uses, line by line. Existing models keep working unchanged.
+
+**The mesh may include parts above the waterline.** A mesh with freeboard or a deck can be used as it is: after reading it, `preProc` clips it at z = 0, removing the panels above the waterline and cutting the panels that cross it into quads or triangles at z ≤ 0, then computes areas, centroids, normals and the hydrostatics. The written `mesh/L10.dat` and `mesh/L12.dat` hold only the wetted surface, and solver, QTF and postProc all use that mesh; the input mesh file itself is not modified. A mesh already at or below z = 0 skips the clip (byte-identical output to the previous release); if every panel is above the waterline, `preProc` stops with an error.
 
 #### Simplified layout (recommended)
 

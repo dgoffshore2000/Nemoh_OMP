@@ -1,6 +1,6 @@
 ================================================================================
  THIRD-PARTY NOTICES / 第三方组件声明
- Nemoh_OMP_core1.01.1
+ Nemoh_OMP_core1.01.2
 ================================================================================
 
 本程序包含下列第三方组件。各组件的版权与许可归属如下。本文件须随程序一同
@@ -53,7 +53,7 @@
                 许可：GNU General Public License, version 3 or later
                 许可证副本：LICENSE.txt（GPLv3 全文，674 行）
 
-  Nemoh_OMP     Nemoh_OMP 1.0 … 1.75 与 core1.01/core1.01.1 的修改与新增，
+  Nemoh_OMP     Nemoh_OMP 1.0 … 1.75 与 core1.01/core1.01.1/core1.01.2 的修改与新增，
                 在同一 GPLv3 之下分发。新增文件另署
                 Copyright (C) 2026 - Gao Wei。
 

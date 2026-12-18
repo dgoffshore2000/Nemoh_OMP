@@ -34,6 +34,12 @@
 !       addressing hash) and self-intersecting quadrilaterals.
 !     - A panel line with more than 4 values is rejected (AQWA export
 !       writes panel number + 4 nodes).
+!     - Waterline preprocessing (CLIP_WATERLINE): panels above z = 0 are
+!       removed and panels crossing the waterline are cut at z = 0, so a
+!       mesh that includes topsides or a deck can be used directly.  Only
+!       the wetted surface is written to mesh/L10.dat and mesh/L12.dat and
+!       every later stage works on that mesh.  A mesh already below z = 0
+!       is left untouched (byte-identical output).
 !--------------------------------------------------------------------------------------
 
 MODULE MMeshPre
@@ -56,6 +62,13 @@ MODULE MMeshPre
     INTEGER,ALLOCATABLE :: LastPanel(:)         ! Last panel of each body
     REAL,ALLOCATABLE :: CG(:,:)                 ! Gravity centre of each body
   END TYPE TMesh
+
+  ! Waterline preprocessing summary, filled by CLIP_WATERLINE and printed once
+  ! by RUN_PRE in section 2 (model check).
+  LOGICAL, SAVE :: WL_CLIPPED = .FALSE.
+  INTEGER, SAVE :: WL_NPTS_OLD = 0, WL_NPTS_NEW = 0
+  INTEGER, SAVE :: WL_NPAN_OLD = 0, WL_NPAN_NEW = 0
+  INTEGER, SAVE :: WL_NPAN_REMOVED = 0, WL_NPAN_CLIPPED = 0
 
 CONTAINS
 
@@ -268,55 +281,11 @@ CONTAINS
     END DO
     DEALLOCATE(NPT,NFL)
 !       Perform additional calculations (normal vectors, areas, ...)
-        DO i=1,Mesh%Npanels
-!           Surface of panel, centre and normal vector
-           ! DO j=1,3
-           !     U(j)=Mesh%X(j,Mesh%P(2,i))-Mesh%X(j,Mesh%P(1,i))
-           !     V(j)=Mesh%X(j,Mesh%P(4,i))-Mesh%X(j,Mesh%P(2,i))
-           ! END DO
-            ! Area of 1-2-4 triangle
-            U(:) = Mesh%X(:,Mesh%P(2,i))-Mesh%X(:,Mesh%P(1,i))
-            V(:) = Mesh%X(:,Mesh%P(4,i))-Mesh%X(:,Mesh%P(2,i))
-
-            CALL CrossProduct(U,V,W1)
-            A1=0.5*calNorme(W1)
-
-           ! DO j=1,3
-           !     U(j)=Mesh%X(j,Mesh%P(4,i))-Mesh%X(j,Mesh%P(3,i))
-           !     V(j)=Mesh%X(j,Mesh%P(2,i))-Mesh%X(j,Mesh%P(3,i))
-           ! END DO
-
-            ! Area of 2-3-4 triangle
-            U(:) = Mesh%X(:,Mesh%P(4,i))-Mesh%X(:,Mesh%P(3,i))
-            V(:) = Mesh%X(:,Mesh%P(2,i))-Mesh%X(:,Mesh%P(3,i))
-
-            CALL CrossProduct(U,V,W2)
-            A2=0.5*calNorme(W2)
-
-            ! Total area
-            Mesh%A(i)=A1+A2
-            IF (Mesh%A(i).LT.1.0E-07) THEN
-                WRITE(*,'(A,I6,A,E14.7)') 'Error: surface of panel ',i,' is too small (',Mesh%A(i),')'
-                CALL FLUSH(6)   ! stdout first: the message above must not be lost
-                ERROR STOP 1
-            END IF
-           ! DO j=1,3
-           !     Mesh%XM(j,i)=1./3*(Mesh%X(j,Mesh%P(1,i))+Mesh%X(j,Mesh%P(2,i))+Mesh%X(j,Mesh%P(4,i)))*A1/Mesh%A(i)+1./3*(Mesh%X(j,Mesh%P(2,i))+Mesh%X(j,Mesh%P(3,i))+Mesh%X(j,Mesh%P(4,i)))*A2/Mesh%A(i)
-           ! END DO
-           ! U=W1+W2
-           ! DO j=1,3
-           !     Mesh%N(j,i)=U(j)/calNorme(U)
-           ! END DO
-           ! Center of mass
-           Mesh%XM(:,i) =  &
-                (Mesh%X(:,Mesh%P(1,i))+Mesh%X(:,Mesh%P(2,i))+Mesh%X(:,Mesh%P(4,i)))/3*A1/Mesh%A(i) + &
-                (Mesh%X(:,Mesh%P(2,i))+Mesh%X(:,Mesh%P(3,i))+Mesh%X(:,Mesh%P(4,i)))/3*A2/Mesh%A(i)
-
-           ! Normal vector
-           U = W1 + W2
-           Mesh%N(:,i) = U(:)/calNorme(U)
-
-        END DO
+        CALL COMPUTE_MESH_GEOMETRY(Mesh)
+!       Waterline preprocessing: everything above z = 0 is removed, panels
+!       crossing the waterline are cut at z = 0.  No-op when the mesh is
+!       already below the waterline.
+        CALL CLIP_WATERLINE(Mesh)
 
 !       Export mesh
         CALL ENSURE_DIR(TRIM(WD)//'/mesh')
@@ -356,6 +325,325 @@ CONTAINS
 	    CLOSE(10)
             CALL ENSURE_DIR(TRIM(WD)//'/results')
         END SUBROUTINE ReadTMesh
+!       ---
+!   Panel geometry: area (two triangle split), centre of mass and normal.
+!   Kept in one place so the original read and the waterline clip produce
+!   the same numbers for the same panel.
+        SUBROUTINE COMPUTE_MESH_GEOMETRY(Mesh)
+        TYPE(TMesh), INTENT(INOUT) :: Mesh
+        INTEGER :: i
+        REAL :: A1,A2
+        REAL, DIMENSION(3) :: U,V,W1,W2
+        DO i=1,Mesh%Npanels
+            ! Area of 1-2-4 triangle
+            U(:) = Mesh%X(:,Mesh%P(2,i))-Mesh%X(:,Mesh%P(1,i))
+            V(:) = Mesh%X(:,Mesh%P(4,i))-Mesh%X(:,Mesh%P(2,i))
+            CALL CrossProduct(U,V,W1)
+            A1=0.5*calNorme(W1)
+            ! Area of 2-3-4 triangle
+            U(:) = Mesh%X(:,Mesh%P(4,i))-Mesh%X(:,Mesh%P(3,i))
+            V(:) = Mesh%X(:,Mesh%P(2,i))-Mesh%X(:,Mesh%P(3,i))
+            CALL CrossProduct(U,V,W2)
+            A2=0.5*calNorme(W2)
+            ! Total area
+            Mesh%A(i)=A1+A2
+            IF (Mesh%A(i).LT.1.0E-07) THEN
+                WRITE(*,'(A,I6,A,E14.7)') 'Error: surface of panel ',i,' is too small (',Mesh%A(i),')'
+                CALL FLUSH(6)   ! stdout first: the message above must not be lost
+                ERROR STOP 1
+            END IF
+            ! Center of mass
+            Mesh%XM(:,i) =  &
+                 (Mesh%X(:,Mesh%P(1,i))+Mesh%X(:,Mesh%P(2,i))+Mesh%X(:,Mesh%P(4,i)))/3*A1/Mesh%A(i) + &
+                 (Mesh%X(:,Mesh%P(2,i))+Mesh%X(:,Mesh%P(3,i))+Mesh%X(:,Mesh%P(4,i)))/3*A2/Mesh%A(i)
+            ! Normal vector
+            U = W1 + W2
+            Mesh%N(:,i) = U(:)/calNorme(U)
+        END DO
+        END SUBROUTINE COMPUTE_MESH_GEOMETRY
+!       ---
+!   Waterline preprocessing (core1.01.2).
+!
+!   A hull mesh exported from a CAD system usually carries the topsides and
+!   the deck as well.  The BEM solver needs the wetted surface only: a
+!   collocation point above z = 0 makes the Green function invalid (NaN in
+!   the added mass) and a dry panel adds a row that is not part of the
+!   boundary-value problem.  Until now the user had to cut the mesh in
+!   another tool before preProc would accept it.
+!
+!   This routine cuts the body mesh at the plane z = 0:
+!     - panels completely below the waterline are kept unchanged;
+!     - panels completely above the waterline are dropped;
+!     - panels crossing the waterline are clipped (Sutherland-Hodgman) and
+!       emitted as one or two panels below z = 0: a quad stays a quad, a
+!       triangle is written with its first node repeated (the convention the
+!       rest of the code already handles), a pentagon becomes quad+triangle.
+!       Intersection points are shared between neighbouring panels by an
+!       edge key, so the cut line is topologically closed.
+!
+!   A node in the numerical band 0 < z <= 1e-6*scale is snapped to z = 0
+!   rather than counted as dry, which avoids zero-area slivers on meshes
+!   whose waterline vertices are rounded by the exporter.
+!
+!   The input file is not touched.  The clipped mesh replaces the arrays in
+!   Mesh, so every consumer in this stage (hydrostatics, body conditions,
+!   FK forces) and the mesh/L10.dat + mesh/L12.dat exported for solver,
+!   QTF and post-processing all see the wetted surface only.
+!
+!   If the mesh has no node above z = 0 (the previous requirement) the
+!   routine returns immediately and the output is byte-identical.
+        SUBROUTINE CLIP_WATERLINE(Mesh)
+        TYPE(TMesh), INTENT(INOUT) :: Mesh
+        INTEGER :: i, k, m
+        INTEGER :: nnew, nnewp, npan_removed, npan_clipped, ip0
+        INTEGER :: maxnew, ncap, ntab
+        INTEGER :: pidx(4), npoly, n1
+        INTEGER :: pold(8)
+        INTEGER(8) :: pkey(8), key8
+        REAL :: vc(3,4), zz(4), pt(3), pxyz(3,8)
+        REAL :: zmax, scale, ztol, t
+        INTEGER, ALLOCATABLE :: map_old(:), Pnew(:,:), Cnew(:), hkey(:), hval(:)
+        REAL, ALLOCATABLE :: Xnew(:,:)
+
+        WL_CLIPPED = .FALSE.
+        WL_NPTS_OLD = Mesh%Npoints
+        WL_NPAN_OLD = Mesh%Npanels
+        WL_NPTS_NEW = Mesh%Npoints
+        WL_NPAN_NEW = Mesh%Npanels
+        WL_NPAN_REMOVED = 0
+        WL_NPAN_CLIPPED = 0
+
+        zmax = MAXVAL(Mesh%X(3,1:Mesh%Npoints))
+        IF (zmax <= 0.0) RETURN
+
+        scale = MAX(1.0, MAXVAL(ABS(Mesh%X(:,1:Mesh%Npoints))))
+        ztol  = 1.0E-6*scale
+
+        maxnew = 2*Mesh%Npanels + 4
+        ncap   = Mesh%Npoints + maxnew + 4
+        ntab   = 1
+        DO WHILE (ntab < 2*maxnew)
+          ntab = 2*ntab
+        END DO
+
+        ALLOCATE(map_old(Mesh%Npoints), Xnew(3,ncap), Pnew(4,maxnew), &
+                 Cnew(maxnew), hkey(ntab), hval(ntab))
+        map_old = 0
+        hkey = 0
+        hval = 0
+        Xnew = 0.0
+        Pnew = 0
+        Cnew = 0
+        nnew = 0
+        nnewp = 0
+        npan_removed = 0
+        npan_clipped = 0
+
+        DO i=1,Mesh%Npanels
+          DO k=1,4
+            pidx(k) = Mesh%P(k,i)
+            vc(:,k) = Mesh%X(:,pidx(k))
+            IF ((vc(3,k) > 0.0) .AND. (vc(3,k) <= ztol)) vc(3,k) = 0.0
+            zz(k) = vc(3,k)
+          END DO
+
+          IF (MAXVAL(zz) <= 0.0) THEN
+            ! entirely at or below the waterline: keep as it is
+            nnewp = nnewp + 1
+            DO k=1,4
+              CALL GET_OLD(pidx(k), n1)
+              Pnew(k,nnewp) = n1
+            END DO
+            Cnew(nnewp) = Mesh%cPanel(i)
+            CYCLE
+          END IF
+
+          IF (MINVAL(zz) > 0.0) THEN
+            ! entirely above the waterline: drop
+            npan_removed = npan_removed + 1
+            CYCLE
+          END IF
+
+          ! --- Sutherland-Hodgman clip against z <= 0 ----------------------
+          ip0 = nnewp
+          npoly = 0
+          DO k=1,4
+            m = MOD(k,4) + 1
+            IF (zz(k) <= 0.0) CALL ADD_VERTEX(pidx(k), 0_8, vc(:,k))
+            IF ((zz(k) <= 0.0) .NEQV. (zz(m) <= 0.0)) THEN
+              t = zz(k)/(zz(k) - zz(m))
+              IF ((t > 0.0) .AND. (t < 1.0)) THEN
+                pt = vc(:,k) + t*(vc(:,m) - vc(:,k))
+                pt(3) = 0.0
+                key8 = EDGE_KEY(pidx(k), pidx(m), Mesh%Npoints)
+                CALL ADD_VERTEX(0, key8, pt)
+              END IF
+            END IF
+          END DO
+          ! the closing vertex may repeat the opening one on degenerate quads
+          IF (npoly > 1) THEN
+            IF ((pold(1) > 0) .AND. (pold(npoly) == pold(1))) npoly = npoly - 1
+            IF ((pold(1) == 0) .AND. (pold(npoly) == 0) .AND. (pkey(npoly) == pkey(1))) &
+                 npoly = npoly - 1
+          END IF
+          IF (npoly < 3) THEN
+            npan_removed = npan_removed + 1
+            CYCLE
+          END IF
+
+          IF (npoly == 3) THEN
+            CALL EMIT_PANEL(1, 2, 3, 1)
+          ELSE IF (npoly == 4) THEN
+            CALL EMIT_PANEL(1, 2, 3, 4)
+          ELSE
+            CALL EMIT_PANEL(1, 2, 3, 4)
+            DO m=4,npoly-1
+              CALL EMIT_PANEL(1, m, m+1, 1)
+            END DO
+          END IF
+          IF (nnewp > ip0) THEN
+            npan_clipped = npan_clipped + 1
+          ELSE
+            npan_removed = npan_removed + 1
+          END IF
+        END DO
+
+        IF (nnewp == 0) THEN
+          WRITE(*,'(A)') ' ERROR: the mesh has no panel at or below the waterline z = 0.'
+          WRITE(*,'(A)') '        Nothing would be left to solve after the waterline clip.'
+          CALL FLUSH(6)
+          ERROR STOP 1
+        END IF
+
+        DEALLOCATE(Mesh%X, Mesh%P, Mesh%cPanel, Mesh%N, Mesh%XM, Mesh%A)
+        Mesh%Npoints = nnew
+        Mesh%Npanels = nnewp
+        ALLOCATE(Mesh%X(3,nnew), Mesh%P(4,nnewp), Mesh%cPanel(nnewp), &
+                 Mesh%N(3,nnewp), Mesh%XM(3,nnewp), Mesh%A(nnewp))
+        Mesh%X(:,1:nnew) = Xnew(:,1:nnew)
+        Mesh%P(:,1:nnewp) = Pnew(:,1:nnewp)
+        Mesh%cPanel(1:nnewp) = Cnew(1:nnewp)
+        Mesh%N = 0.0
+        Mesh%XM = 0.0
+        Mesh%A = 0.0
+        Mesh%LastPanel(:) = 0
+        DO i=1,nnewp
+          IF ((Mesh%cPanel(i) >= 1) .AND. (Mesh%cPanel(i) <= Mesh%Nbodies)) THEN
+            Mesh%LastPanel(Mesh%cPanel(i)) = i
+          END IF
+        END DO
+        CALL COMPUTE_MESH_GEOMETRY(Mesh)
+
+        WL_CLIPPED = .TRUE.
+        WL_NPTS_NEW = nnew
+        WL_NPAN_NEW = nnewp
+        WL_NPAN_REMOVED = npan_removed
+        WL_NPAN_CLIPPED = npan_clipped
+        DEALLOCATE(map_old, Xnew, Pnew, Cnew, hkey, hval)
+
+        CONTAINS
+
+        SUBROUTINE ADD_VERTEX(oid, key, ptin)
+          INTEGER, INTENT(IN) :: oid
+          INTEGER(8), INTENT(IN) :: key
+          REAL, INTENT(IN) :: ptin(3)
+          IF (npoly >= 8) RETURN
+          IF (npoly > 0) THEN
+            IF ((oid > 0) .AND. (pold(npoly) == oid)) RETURN
+            IF ((oid == 0) .AND. (pold(npoly) == 0) .AND. (pkey(npoly) == key)) RETURN
+          END IF
+          npoly = npoly + 1
+          pold(npoly) = oid
+          pkey(npoly) = key
+          pxyz(:,npoly) = ptin
+        END SUBROUTINE ADD_VERTEX
+
+        SUBROUTINE GET_OLD(old, idx)
+          INTEGER, INTENT(IN) :: old
+          INTEGER, INTENT(OUT) :: idx
+          IF (map_old(old) == 0) THEN
+            nnew = nnew + 1
+            Xnew(:,nnew) = Mesh%X(:,old)
+            IF (Xnew(3,nnew) > 0.0) Xnew(3,nnew) = 0.0
+            map_old(old) = nnew
+          END IF
+          idx = map_old(old)
+        END SUBROUTINE GET_OLD
+
+        SUBROUTINE GET_NODE(q, idx)
+          INTEGER, INTENT(IN) :: q
+          INTEGER, INTENT(OUT) :: idx
+          INTEGER :: s
+          INTEGER(8) :: kk
+          IF (pold(q) > 0) THEN
+            CALL GET_OLD(pold(q), idx)
+          ELSE
+            kk = pkey(q)
+            s = INT(IAND(kk, INT(ntab-1,8))) + 1
+            DO
+              IF (hkey(s) == 0_8) THEN
+                nnew = nnew + 1
+                Xnew(:,nnew) = pxyz(:,q)
+                hkey(s) = kk
+                hval(s) = nnew
+                idx = nnew
+                EXIT
+              ELSE IF (hkey(s) == kk) THEN
+                idx = hval(s)
+                EXIT
+              END IF
+              s = MOD(s, ntab) + 1
+            END DO
+          END IF
+        END SUBROUTINE GET_NODE
+
+        SUBROUTINE EMIT_PANEL(q1, q2, q3, q4)
+          INTEGER, INTENT(IN) :: q1, q2, q3, q4
+          INTEGER :: nn(4), jj
+          REAL :: eu(3), ev(3), ew1(3), ew2(3), ee1, ee2
+          eu = pxyz(:,q2) - pxyz(:,q1)
+          ev = pxyz(:,q4) - pxyz(:,q2)
+          CALL CrossProduct(eu, ev, ew1)
+          ee1 = 0.5*calNorme(ew1)
+          eu = pxyz(:,q4) - pxyz(:,q3)
+          ev = pxyz(:,q2) - pxyz(:,q3)
+          CALL CrossProduct(eu, ev, ew2)
+          ee2 = 0.5*calNorme(ew2)
+          ! slivers produced by a cut through a corner are dropped
+          IF (ee1 + ee2 < 1.0E-7) RETURN
+          CALL GET_NODE(q1, nn(1))
+          CALL GET_NODE(q2, nn(2))
+          CALL GET_NODE(q3, nn(3))
+          CALL GET_NODE(q4, nn(4))
+          nnewp = nnewp + 1
+          DO jj=1,4
+            Pnew(jj,nnewp) = nn(jj)
+          END DO
+          Cnew(nnewp) = Mesh%cPanel(i)
+        END SUBROUTINE EMIT_PANEL
+
+        END SUBROUTINE CLIP_WATERLINE
+!       ---
+  INTEGER(8) FUNCTION EDGE_KEY(A, B, NP)
+    INTEGER, INTENT(IN) :: A, B, NP
+    INTEGER :: LO, HI
+    LO = MIN(A,B)
+    HI = MAX(A,B)
+    EDGE_KEY = INT(LO,8)*INT(NP+1,8) + INT(HI,8)
+  END FUNCTION EDGE_KEY
+!       ---
+  SUBROUTINE REPORT_WATERLINE_CLIP()
+    CHARACTER(LEN=160) :: msg
+    IF (.NOT. WL_CLIPPED) RETURN
+    CALL REPORT_TAG('info', 'mesh extends above z = 0: clipped at the waterline')
+    WRITE(msg,'(A,I0,A,I0)') 'nodes  ', WL_NPTS_OLD, ' -> ', WL_NPTS_NEW
+    CALL REPORT_ITEM(TRIM(msg))
+    WRITE(msg,'(A,I0,A,I0,A,I0,A,I0,A)') 'panels ', WL_NPAN_OLD, ' -> ', WL_NPAN_NEW, &
+         '  (', WL_NPAN_REMOVED, ' above removed, ', WL_NPAN_CLIPPED, ' cut at z = 0)'
+    CALL REPORT_ITEM(TRIM(msg))
+    CALL REPORT_ITEM('only the wetted surface is written to mesh/L10.dat and mesh/L12.dat')
+    CALL REPORT_ITEM('the input mesh file itself is not modified')
+  END SUBROUTINE REPORT_WATERLINE_CLIP
 !       ---
         SUBROUTINE DeleteTMesh(Mesh)
         IMPLICIT NONE

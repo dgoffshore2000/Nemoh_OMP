@@ -1,7 +1,7 @@
 # Nemoh_OMP 版本变更日志
 
 本文件记录 Nemoh_OMP 的版本演进、改动内容与验收数据。本仓库只包含最新一版
-（**core1.01.1**）的完整源码；更早版本（1.0 → 1.75）的改动记录在下文按版本保留，
+（**core1.01.2**）的完整源码；更早版本（1.0 → 1.75）的改动记录在下文按版本保留，
 其源码不在本仓库中。
 
 本文件承担三个角色：**全系列总表 + 各版提要**（下文）、**core1.01 的详细记录**
@@ -23,6 +23,7 @@
 | **1.75** | 2026-11-19 | 1.74 | **"结果从哪里取、以谁为参考"**：弧长参数化转正 + `Hydrostatic = 2`（只算静水力）+ 组合输出 `Near-field = 2`（`results/Drift_Force_unified.tec`：水平取远场、垂向取近场）+ 一阶相位参考 `phase refer 0/1`（原点 / 重心），另有水线直接解一轮"已实现已回退"的归因记录 |
 | **core1.01** | 2026-11-25 | 1.75 | **Green 函数内核可切换（测试版）**：把 Apache-2.0 的 `libDelhommeau` 接进 1.75 树（`Solver/Core/M_GREEN_LIB.f90` + `external/libDelhommeau/`），运行时 `NEMOH_GREEN_LIB` 选内核，默认 **native**、`A` = Rankine+APD 表+渐近支 换 lib。默认路径 **351 文件基线与 1.75 逐字节一致** |
 | **core1.01.1** | 2026-11-25 | core1.01 | **合规补充**：启动横幅加 GPLv3 声明（无担保 / 可再分发 / 须附 Corresponding Source）与 `libDelhommeau` 的 Apache-2.0 归属；新增 `THIRD_PARTY_NOTICES.txt`。**数值路径零改动**，结果与 core1.01 逐字节相同（仅日志文本不同） |
+| **core1.01.2** | 2026-12-18 | core1.01.1 | **网格水线预处理**：`preProc` 读入网格后按 z = 0 自动裁剪，水面以上的面板不参与计算，跨水线的面板切成 z ≤ 0 的四边形 / 三角形，只把湿表面写入 `mesh/L10.dat`、`L12.dat`。网格本来就在水下时**输出与上一版逐字节相同**（698 个结果文件回归） |
 
 ## 各版本内容提要（1.0 → core1.01）
 
@@ -123,6 +124,83 @@
   （长波端差 47 倍），修复后 Fy 3.115 → 2.724 %、Mz 10.948 → 10.296 %，但整条通道当日回退，
   只留归因记录（`NEARFIELD_FORCE.md` §16），并**推翻 1.73 文档 §13 的结论**。
 - **版本串**：`SW_TITLE` → 1.75；70 个 `.f90` 的 `Series` 行同步；`Solver/NEMOH.f90` 行尾改回 LF。
+
+---
+
+# core1.01.2 — 2026-12-18
+
+**状态：新增功能**（在 core1.01.1 上增加网格水线预处理；网格本已在水下时默认路径不变）。
+
+## 0. 一句话概括
+
+原先程序要求网格只含水面以下的湿表面面板。现在网格可以直接带干舷、甲板等水面以上部分：
+`preProc` 读入后按 z = 0 自动裁剪，删掉水面以上的面板、把跨水线的面板切成 z ≤ 0 的四边形或三角形，
+只把裁剪后的湿表面写入 `mesh/L10.dat`、`mesh/L12.dat`，静水力、面元条件、solver、QTF、postProc
+全部用这一份网格。输入网格文件本身不被修改。若网格所有节点都在 z ≤ 0，裁剪函数立即返回，
+输出与 core1.01.1 逐字节相同。
+
+## 1. 改动
+
+### 1.1 文件清单
+
+| 文件 | 变动 | 内容 |
+|---|---|---|
+| `preProcessor/Mesh.f90` | 新增约 330 行 | `COMPUTE_MESH_GEOMETRY`（从 `ReadTMesh` 抽出的面积 / 形心 / 法向计算）、`CLIP_WATERLINE`（Sutherland–Hodgman 裁剪 + 节点映射 + 交点共享去重）、`REPORT_WATERLINE_CLIP`（摘要） |
+| `preProcessor/Main.f90` | 3 行 | `RUN_PRE` 第 2 节末尾调用 `REPORT_WATERLINE_CLIP()` |
+| `Common/MReport.f90` | 3 行 | 版本串 `core1.01.1` → `core1.01.2`，启动横幅加功能说明 |
+| `README.md` | 中英各 4 处 | 简介、GPLv3 §5(a) 修改声明、改动表新增「网格」一行、`Nemoh.cal` 布局说明补网格裁剪说明 |
+| `THIRD_PARTY_NOTICES.txt` | 2 行 | 版本串 |
+
+### 1.2 裁剪规则
+
+- 面板 4 个顶点全部 z ≤ 0：原样保留（节点号、`cPanel` 不变）。
+- 面板 4 个顶点全部 z > 0：丢弃。
+- 面板跨水线：Sutherland–Hodgman 在 z = 0 平面裁剪，得到 3 / 4 / 5 个顶点；
+  3 边形写成「首节点重复」的退化四边形 `(1,2,3,1)`，4 边形写一个四边形，
+  5 边形拆成四边形 + 三角形（三角形扇），符合 `Face` 只取 4 个节点的下游约定。
+- 相邻面板在水线上的交点按边键（`MIN(A,B)*(NP+1)+MAX(A,B)`）哈希去重，
+  共享同一个新节点号，裁切线处拓扑闭合、不留缝隙。
+- z 落在 `(0, 1e-6·scale]` 数值带内的节点吸到 0，避免浮点噪声生成零厚度条带；
+  `scale = max(1, max|X|)`。
+- 裁剪后面积 < 1e-7 的退化薄片丢弃。
+- 若裁剪后一个面板都不剩（网格全在水面以上），打印两行明确的 ERROR 并 `ERROR STOP 1`。
+
+裁剪后重算 `Mesh` 的 `X` / `P` / `cPanel` / `N` / `XM` / `A` 与 `LastPanel`，
+再调用 `COMPUTE_MESH_GEOMETRY`；随后 `ReadTMesh` 的导出段把湿表面写进 `mesh/L10.dat`、`mesh/L12.dat`。
+裁剪只在 `preProc` 做一次，后续任何程序读到的都是裁剪后的网格（含静水力 `RUN_HYDROSTATIC` 的 `ReadTMesh`）。
+
+### 1.3 控制台摘要
+
+裁剪生效时，`RUN_PRE` 第 2 节（model check）追加：
+
+```
+   [info]  mesh extends above z = 0: clipped at the waterline
+           nodes  64 -> 42
+           panels 62 -> 36  (26 above removed, 10 cut at z = 0)
+           only the wetted surface is written to mesh/L10.dat and mesh/L12.dat
+           the input mesh file itself is not modified
+```
+
+网格本来就在水下时没有这段输出，日志与旧版相同。
+
+## 2. 验收
+
+| 算例 | 做法 | 结果 |
+|---|---|---|
+| 零回归 | MPV 算例（43 周 × 9 向 + 5 张 QTF 表），旧 / 新 exe 各跑 `NemohAll` + `QTFall`（threads = 1），逐文件比对 | 703 个共有文件中 **698 个逐字节相同**，只有 2 个 exe 与 3 份日志（版本串、时间戳、耗时）不同；`results/`、`mesh/`、`Motion/`、`Mechanics/`、`QTFPreprocOut/` 全部一致；日志无裁剪提示（MPV 无 z > 0 节点，未进入裁剪分支） |
+| 整箱体 | 64 节点 / 62 面板，z ∈ [−1, 1] 含顶盖；与同样节点位置的显式湿表面箱体（42 节点 / 36 面板）对比 | 裁剪为 42 节点 / 36 面板（26 上面板删除，10 跨水线切开）；两者全链输出除 `Nemoh.cal`（网格名）与 `Summary.dat`（model 名）外**逐字节相同**（`mesh/L10.dat`、`L12.dat`、`Forces.dat`、`CA/CM/Fe.dat`、`RAO.dat`、`Drift_Force_unified.tec`、QTF 表、`QTFPreprocOut/*.bin` 等）；排水 4.0 m³、水线面 4.0 m²、浮心 `(0, 0, −0.500)` |
+| 斜切箱体 | 箱体剪切 z → z + 0.35 x，水线斜切面板 | 64 → 46 节点、62 → 42 面板（24 删除，14 切开）；EXIT = 0，全部输出无 NaN；独立 Python 双精度重算面积 12.2379240 vs Fortran 12.2379244（相对 1.0E−07）、排水 4.0 m³；多边形分类 keep4 24 / drop 24 / clip4 6 / clip5 4 / clip3 4，三类裁剪多边形均覆盖 |
+| ISYM = 1 半体 | y ∈ [0, 1] 半箱体 z ∈ [−1, 1]；与显式湿表面半体（18 面板）对比 | 40 → 26 节点、31 → 18 面板（13 删除，5 切开）；`Forces.dat`、`CA/CM/Fe.dat`、`RAO.dat`、`Farfield_Force.tec`、`Drift_Force_unified.tec` 与显式半体逐字节相同；排水 4.0 m³（含 2 倍对称） |
+| 全在水上 | 网格顶点全部 z > 0 | EXIT = 1，`ERROR: the mesh has no panel at or below the waterline z = 0.` 并 `ERROR STOP 1` |
+
+## 3. 限制与说明
+
+- 输入面板只支持四边形（Nemoh 网格文件约定）；裁剪产生的三角形以重复首节点表示。
+- 跨水线的一个四边形可能变成两个子面板（5 边形情况）；节点只增不减地建新编号，
+  原节点号经 `map_old` 映射，保留了原始节点顺序。
+- 吸零带 `(0, 1e-6·scale]`：贴水线 1e-6 量级的节点视为在 z = 0，属于数值容差处理。
+- 版本串：`SW_TITLE` → `Nemoh_OMP_core1.01.2`；文件头 `Series` 行仍为 `core1.01 (2026-11)`，本轮未逐文件改。
+- 预编译包（Release 附件）与 `WARP/bin` 部署件须用新源码重编后替换。
 
 ---
 
